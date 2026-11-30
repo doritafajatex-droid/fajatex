@@ -338,7 +338,7 @@ tbody tr:hover td{background:#ede9fe;cursor:pointer}
 
 <!-- ================= JEFE ================= -->
 <div class="view" id="v-jefe"><div class="wrap" style="max-width:1400px">
-  <div class="st-head"><span class="ic">👩‍💼</span><div><div class="num">JEFE DE PLANTA</div><h2>Control de producción</h2></div><div class="sp" style="flex:1"></div><span class="hint" id="j-upd"></span></div>
+  <div class="st-head"><span class="ic">👩‍💼</span><div><div class="num">JEFE DE PLANTA</div><h2>Control de producción</h2></div><div class="sp" style="flex:1"></div><div style="text-align:right"><span class="hint" id="j-upd"></span><br><span class="hint" id="j-sync"></span><br><button class="btn sec" style="padding:7px 12px;font-size:13px;margin-top:4px" onclick="sincronizar()">🔄 Sincronizar con Sheets base</button></div></div>
   <div class="tabs" id="j-tabs">
     <button class="on" data-t="res">📊 Resumen</button><button data-t="lotes">📦 Lotes</button>
     <button data-t="movs">🔁 Movimientos</button><button data-t="inc">⚠️ Inconsistencias</button>
@@ -1421,7 +1421,9 @@ function abrirJefe(){
   S.timer=setInterval(function(){api('getVersion').then(function(v){if(v!==S.ver)cargarJefe(false)})},10000);
 }
 function cargarJefe(l){if(l)loading(true);api('getJefe',S.clave).then(function(r){loading(false);S.jefe=r;S.ver=r.version;
-  $('j-upd').textContent='Actualizado '+new Date().toLocaleTimeString();pintarJefe()}).catch(err)}
+  $('j-upd').textContent='Actualizado '+new Date().toLocaleTimeString();
+  $('j-sync').textContent=r.ultimaSync?'Sheets base sincronizado: '+r.ultimaSync:'Sheets base: sin sincronizar aún';pintarJefe()}).catch(err)}
+function sincronizar(){loading(true);api('sincronizarAhora',S.clave).then(function(r){loading(false);toast(r.mensaje,'ok');cargarJefe(false)}).catch(err)}
 function pintarJefe(){
   var J=S.jefe;if(!J)return;var b=$('j-body');
   var activos=J.lotes.filter(function(l){return l['ESTACION ACTUAL']&&l.ESTADO!=='ENTREGADO'});
