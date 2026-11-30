@@ -1269,6 +1269,7 @@ function documentoImpresion(tipo,d,n){
   var defs=document.getElementById('wmF').outerHTML;
   return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+(tipo==='mq'?'Marquillas':'Etiquetas')+' · Lote '+esc(d.lote)+'</title><style>'+css+
     '@page{size:'+ancho+'mm '+alto+'mm;margin:0}html,body{margin:0;padding:0;background:#fff}'+
+    '@media print{body *{visibility:visible !important}html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'+
     '.pg{width:'+ancho+'mm;height:'+alto+'mm;display:flex;align-items:flex-start;page-break-after:always;break-after:page;overflow:hidden;position:relative;left:'+c.offX+'mm;top:'+c.offY+'mm}'+
     '.pg:last-child{page-break-after:auto;break-after:auto}</style></head><body>'+
     '<svg width="0" height="0" style="position:absolute"><defs>'+defs+'</defs></svg>'+pag.join('')+'</body></html>';
