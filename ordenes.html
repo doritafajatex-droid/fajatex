@@ -1192,8 +1192,8 @@ function pararScanner(){SCAN_CB=null;if(QR){var q=QR;QR=null;q.stop().then(funct
 
 /* ---------- MARQUILLAS Y ETIQUETAS ---------- */
 var LOGO_BN='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAACgCAYAAACLz2ctAAADj0lEQVR42u3dQZIjIQxEUSB8/yszu9lN93R0FZLQywu4Cn1nIsB4DKJATUPwX9rGF4DZYTPmBiMVaGrhpdPCpj5NXnCrkxcDnZpd/zK3Q3dt/SbwgOjBgde2nhN4QPSgwGtb3wk8IEZqgW9YiPfNAF7Xmi/wcUMAgq/tWE+DIZI7OyD4mhvAAh9F1mKBjyJrssBHkbVZ4KPIGk3wBVd7/3xY5pzXsDHBlw+wRDC+zscHfPWgO5xapQnfgDsQY+9H8qwI4AYeCKMieAPvyu54VgBwAw+EI2gdEHzWCcMABB8IwwAEHwiv+00I+Bpocb/68B3amnul9gt8nC+SgQU+8EVC+DF2Zw8O7L3/GZmJT8ak217Z4HsfkO+eKSF88wSAovdyVzoJoWUY8IXqw/2AF7lfvLjfBt+osRDN/cD3OCuL+1EFB1Qp7veKCy7uB77sDsj96DUXXNyP+2V2QO5Hr7qgnRDu54peAqBDBxQSwxxQ/IpgAqDul/uFxPCy/kfZHFCV6JgLmgOSJsT8D4BEACQAakDoaCPCAc3/RLA1QACKXwqJ4ZXsz6up2fUd5oA0slzNIYILzU2LN0d/r+/4KHLNZ/jqnsGbLycqu5QScfmjzhuAlnoACDr6HkB/Lgi4kEaEA4JOBANv2IojAiCNbqd0AEjmgNT3fCIAwQZAkIngYSkFZADkbAAkoAEQcAAkwI2DC9FGGXwhP0yyEwI+W3EEQCIAit/eABp1cjMCuZyIaLiciEQwkS5YB9wKQKNPx+KXA5IIJgASAZAA2L4R0QGfbUA44HAZUdYInhyQ3nY/DkiaEALgEMMUEb8ckESwLhiAQwzrgiPilwNSiQieIpXecD8OSGWaEJMjetz9OCCVWobhgvQ4KxyQSi1Ec0F6lBEOSOW24rggPcbGOvVBBD4RTFedhpkOItBvWVhRH0zgeyqCQQg+B1LFau8T0SrN/cIdEITgC49gEIIvfA4IQvCFNyEgBF94FwxC8IUvw4AQfOHrgNN6IfiiF6JVGHzhOyEgBF/4VtzMFq/iN7ZG6/YX/Aoy8CWozUjwj4kR13WALwcLM8vfdlI/+DIcx2JDjeHLBgA3bFj7ZUDAB0AQth3jzAUXyQ1qvQwY+DwYN+x7EKTYgALxsrpWjTkgXlLP6vMsIBav4y0T/Q08LwBGNQPgpTBO3yYgqo8XvBrKlrWw23AeTGNuMI5BaXyJMusPiC/nZHuVW7AAAAAASUVORK5CYII=';
-var CFG_DEF={mqAncho:25,mqAlto:112,etqAncho:35,etqAlto:65,etqCols:3,etqSep:3,etqMargen:1.5,offX:0,offY:0};
-var CFG_TXT={mqAncho:'Marquilla · ancho',mqAlto:'Marquilla · largo',etqAncho:'Etiqueta · ancho',etqAlto:'Etiqueta · alto',etqCols:'Etiquetas por fila',etqSep:'Espacio entre etiquetas',etqMargen:'Margen izquierdo',offX:'Correr a la derecha',offY:'Correr hacia abajo'};
+var CFG_DEF={mqAncho:25,mqAlto:112,mqGiro:270,etqAncho:35,etqAlto:65,etqCols:3,etqSep:3,etqMargen:1.5,etqGiro:0,offX:0,offY:0};
+var CFG_TXT={mqGiro:'Marquilla · girar (0, 90, 180 o 270)',etqGiro:'Etiqueta · girar (0, 90, 180 o 270)',mqAncho:'Marquilla · ancho',mqAlto:'Marquilla · largo',etqAncho:'Etiqueta · ancho',etqAlto:'Etiqueta · alto',etqCols:'Etiquetas por fila',etqSep:'Espacio entre etiquetas',etqMargen:'Margen izquierdo',offX:'Correr a la derecha',offY:'Correr hacia abajo'};
 function cfgImp(){var c={};try{c=JSON.parse(localStorage.getItem('cfg_impresion')||'{}')}catch(e){}var o={};for(var k in CFG_DEF)o[k]=(c[k]===undefined||c[k]==='')?CFG_DEF[k]:Number(c[k]);return o}
 function guardarCfg(k,v){var c=cfgImp();c[k]=Number(v);try{localStorage.setItem('cfg_impresion',JSON.stringify(c))}catch(e){};pintarPrevia()}
 function colorEtq(c){c=N(c);return c==='NEGRO'?'NEGRA':c}
@@ -1250,7 +1250,7 @@ function abrirImpresion(tipo,d,n){
   val('pr-n',n||1);
   $('pr-hint').innerHTML=tipo==='mq'?'Referencia '+esc(d.ref)+' · Talla '+esc(d.talla)+' · Lote '+esc(d.lote):
     (d.codigo?'Código '+esc(d.codigo):'<span class="warn">⚠ Este lote no tiene código de barras</span>');
-  var c=cfgImp(),keys=tipo==='mq'?['mqAncho','mqAlto','offX','offY']:['etqAncho','etqAlto','etqCols','etqSep','etqMargen','offX','offY'];
+  var c=cfgImp(),keys=tipo==='mq'?['mqGiro','mqAncho','mqAlto','offX','offY']:['etqGiro','etqAncho','etqAlto','etqCols','etqSep','etqMargen','offX','offY'];
   $('pr-cfg').innerHTML=keys.map(function(k){return '<div><label>'+CFG_TXT[k]+'</label><input type="number" step="0.5" value="'+c[k]+'" onchange="guardarCfg(\''+k+'\',this.value)"></div>'}).join('');
   pintarPrevia();abrir('m-print');
 }
@@ -1260,19 +1260,26 @@ function pintarPrevia(){if(!PR)return;var c=cfgImp();
 /* Arma el documento listo para imprimir (cada página = una marquilla o una fila de etiquetas) */
 function documentoImpresion(tipo,d,n){
   var c=cfgImp(),pag=[],ancho,alto;
-  if(tipo==='mq'){ancho=c.mqAncho;alto=c.mqAlto;var m=htmlMarquilla(d,c);for(var i=0;i<n;i++)pag.push('<div class="pg">'+m+'</div>')}
+  if(tipo==='mq'){ancho=c.mqAncho;alto=c.mqAlto;var m=htmlMarquilla(d,c);for(var i=0;i<n;i++)pag.push({h:m,st:''})}
   else{var cols=Math.max(1,c.etqCols);ancho=c.etqMargen+cols*c.etqAncho+(cols-1)*c.etqSep;alto=c.etqAlto;
     var e=htmlEtiqueta(d,c,svgBarras(d.codigo));
     for(var j=0;j<n;j+=cols){var fila=[];for(var k=0;k<cols;k++)fila.push(j+k<n?e:'<div style="width:'+c.etqAncho+'mm"></div>');
-      pag.push('<div class="pg" style="gap:'+c.etqSep+'mm;padding-left:'+c.etqMargen+'mm">'+fila.join('')+'</div>')}}
+      pag.push({h:fila.join(''),st:'gap:'+c.etqSep+'mm;padding-left:'+c.etqMargen+'mm'})}}
+  // Giro: si la impresora tiene el papel "acostado" (como en BarTender), se manda la página ya girada
+  var g=((Number(tipo==='mq'?c.mqGiro:c.etqGiro)||0)%360+360)%360;g=Math.round(g/90)*90%360;
+  var lado=g===90||g===270,pw=lado?alto:ancho,ph=lado?ancho:alto;
+  var tr=g===90?'rotate(90deg) translateY(-100%)':g===180?'rotate(180deg) translate(-100%,-100%)':g===270?'rotate(-90deg) translateX(-100%)':'none';
   var css=[].slice.call(document.querySelectorAll('style')).map(function(x){return x.textContent}).join('\n');
   var defs=document.getElementById('wmF').outerHTML;
   return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+(tipo==='mq'?'Marquillas':'Etiquetas')+' · Lote '+esc(d.lote)+'</title><style>'+css+
-    '@page{size:'+ancho+'mm '+alto+'mm;margin:0}html,body{margin:0;padding:0;background:#fff}'+
+    '@page{size:'+pw+'mm '+ph+'mm;margin:0}html,body{margin:0;padding:0;background:#fff}'+
     '@media print{body *{visibility:visible !important}html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'+
-    '.pg{width:'+ancho+'mm;height:'+alto+'mm;display:flex;align-items:flex-start;page-break-after:always;break-after:page;overflow:hidden;position:relative;left:'+c.offX+'mm;top:'+c.offY+'mm}'+
-    '.pg:last-child{page-break-after:auto;break-after:auto}</style></head><body>'+
-    '<svg width="0" height="0" style="position:absolute"><defs>'+defs+'</defs></svg>'+pag.join('')+'</body></html>';
+    '.pg{width:'+pw+'mm;height:'+ph+'mm;page-break-after:always;break-after:page;overflow:hidden;position:relative}'+
+    '.pg:last-child{page-break-after:auto;break-after:auto}'+
+    '.pin{position:absolute;left:'+c.offX+'mm;top:'+c.offY+'mm;width:'+ancho+'mm;height:'+alto+'mm;display:flex;align-items:flex-start;transform-origin:0 0;transform:'+tr+'}'+
+    '</style></head><body>'+
+    '<svg width="0" height="0" style="position:absolute"><defs>'+defs+'</defs></svg>'+
+    pag.map(function(p){return '<div class="pg"><div class="pin" style="'+p.st+'">'+p.h+'</div></div>'}).join('')+'</body></html>';
 }
 /* Imprime sin abrir ventanas (un marco invisible). Con Chrome en modo "kiosk-printing" sale directo. */
 function imprimirEnMarco(html){return new Promise(function(ok,ko){
@@ -1302,7 +1309,7 @@ function abrirEstacionImpresion(){
   var t=tipoEstacion();S.impTipo=t;S.impAuto=true;S.imprimiendo=false;S.impHoy=0;
   $('im-tipo').textContent=t==='MARQUILLA'?'🏷️ Solo MARQUILLAS (DigitalPOS)':t==='ETIQUETA'?'🏷️ Solo ETIQUETAS (TSC)':'🏷️ Marquillas y etiquetas';
   var eq='';try{eq=localStorage.getItem('equipo_nombre')||''}catch(e){}val('im-equipo',eq||'Computador impresoras');
-  var c=cfgImp(),keys=['mqAncho','mqAlto','etqAncho','etqAlto','etqCols','etqSep','etqMargen','offX','offY'];
+  var c=cfgImp(),keys=['mqGiro','mqAncho','mqAlto','etqGiro','etqAncho','etqAlto','etqCols','etqSep','etqMargen','offX','offY'];
   $('im-cfg').innerHTML=keys.map(function(k){return '<div><label>'+CFG_TXT[k]+'</label><input type="number" step="0.5" value="'+c[k]+'" onchange="guardarCfg(\''+k+'\',this.value)"></div>'}).join('');
   $('im-auto').checked=true;
   listarCola();
