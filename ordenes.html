@@ -156,6 +156,8 @@ tbody tr:hover td{background:#ede9fe;cursor:pointer}
 .pk .to{color:var(--mut);margin-top:3px}
 .pk.bad{border-left-color:var(--bad);background:#fff1f2}
 .pk.hoja{border-left-color:#94a3b8}
+.im-st{font-size:20px;font-weight:700;color:var(--pd);display:flex;align-items:center;gap:10px}
+.im-st.on{color:var(--p)}.im-st.err{color:var(--bad)}
 .pk.new{animation:nw 2.2s ease 3}
 @keyframes nw{0%,100%{box-shadow:0 0 0 0 #a78bfa00}50%{box-shadow:0 0 0 6px #a78bfa}}
 .empty{color:#ffffff55;text-align:center;font-size:13px;margin-top:20px}
@@ -345,6 +347,29 @@ tbody tr:hover td{background:#ede9fe;cursor:pointer}
     <button data-t="ops">👥 Por operario</button>
   </div>
   <div id="j-body"></div>
+</div></div>
+
+<!-- ================= ESTACIÓN DE IMPRESIÓN ================= -->
+<div class="view" id="v-impresion"><div class="wrap" style="max-width:1200px">
+  <div class="st-head"><span class="ic">🖨️</span><div><div class="num" id="im-tipo"></div><h2>Estación de impresión</h2></div></div>
+  <div class="kpis">
+    <div class="kpi" style="grid-column:span 2"><div class="im-st" id="im-estado"><span class="dot"></span> Esperando órdenes…</div><div class="l">Deja esta página abierta. Las órdenes de Estantería y Empaque se imprimen solas.</div></div>
+    <div class="kpi g"><div class="v" id="im-hoy">0</div><div class="l">Impresas en esta sesión</div></div>
+  </div>
+  <div class="card">
+    <div class="row">
+      <div><label>Nombre de este equipo</label><input id="im-equipo" onchange="try{localStorage.setItem('equipo_nombre',this.value)}catch(e){}"></div>
+      <div><label>Imprimir automáticamente</label><label style="display:flex;gap:10px;align-items:center;font-weight:500;color:var(--tx);margin-top:10px"><input type="checkbox" id="im-auto" style="width:22px;height:22px" onchange="S.impAuto=this.checked"> Sí, imprimir apenas llegue la orden</label></div>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+      <button class="btn sec" onclick="pruebaImpresion('mq')">🧪 Probar marquilla</button>
+      <button class="btn sec" onclick="pruebaImpresion('etq')">🧪 Probar etiqueta</button>
+      <button class="btn sec" onclick="listarCola()">🔄 Actualizar lista</button>
+    </div>
+    <details style="margin-top:14px"><summary style="cursor:pointer;color:var(--p);font-weight:600">⚙️ Ajustar medidas (mm) de este computador</summary>
+      <div class="row" id="im-cfg" style="margin-top:10px"></div></details>
+  </div>
+  <div class="card"><h3>Órdenes recientes</h3><div class="tbl-wrap" id="im-lista"></div></div>
 </div></div>
 
 <!-- ================= TABLERO ================= -->
@@ -882,8 +907,10 @@ fill="currentColor" stroke="none">
       <label>¿Cuántas imprimir? <i>*</i></label>
       <input type="number" id="pr-n" min="1" inputmode="numeric">
       <div class="hint" id="pr-hint"></div>
-      <div class="hint" style="margin-top:10px">En la ventana de impresión elige la impresora <b id="pr-imp"></b>.</div>
-      <button class="btn big" onclick="imprimirAhora()">🖨️ Imprimir</button>
+      <div class="hint" style="margin-top:10px">Impresora: <b id="pr-imp"></b>.</div>
+      <button class="btn big" id="pr-enviar" onclick="enviarAEstacion()">📤 Enviar a la impresora</button>
+      <div class="hint" id="pr-env-h" style="margin-top:4px">Se imprime solo en el computador de las impresoras.</div>
+      <button class="btn sec big" onclick="imprimirAhora()">🖨️ Imprimir en este equipo</button>
       <details style="margin-top:12px"><summary style="cursor:pointer;color:var(--p);font-weight:600">⚙️ Ajustar medidas (mm)</summary>
         <div class="row" id="pr-cfg" style="margin-top:10px;grid-template-columns:repeat(2,1fr)"></div>
         <div class="hint">Se guardan en este computador. Úsalo si sale corrida o cortada.</div>
@@ -918,6 +945,7 @@ var AREAS = [
   {k:'CALIDAD',t:'Calidad',d:'Revisión de calidad',ic:'🔍'},
   {k:'EMPAQUE',t:'Empaque',d:'Empaque del producto terminado',ic:'📦'},
   {k:'LOGISTICA',t:'Logística',d:'Recibe el producto terminado',ic:'🚚'},
+  {k:'IMPRESION',t:'Estación de impresión',d:'Computador de las impresoras',ic:'🖨️',cls:'tv'},
   {k:'TABLERO',t:'Front office',d:'Pantalla en vivo para toda la planta',ic:'📺',cls:'tv'}
 ];
 var ICON = {PLANTA:'🏭'}; AREAS.forEach(function(a){ICON[a.k]=a.ic});
@@ -1033,13 +1061,14 @@ function siguientePaso(p){var a=todosPasos(),i=a.map(N).indexOf(N(p));return i>-
 /* ---------- inicio ---------- */
 function pintarHome(){
   $('tiles').innerHTML=AREAS.map(function(a,i){
-    if(a.k==='JEFE'||a.k==='TABLERO')return ''; // ocultos: solo por enlace
+    if(a.k==='JEFE'||a.k==='TABLERO'||a.k==='IMPRESION')return ''; // ocultos: solo por enlace
     return '<button class="tile '+(a.cls||'')+'" onclick="pedirClave(\''+a.k+'\')"><div class="ic">'+a.ic+'</div>'+
     (a.k!=='JEFE'&&a.k!=='TABLERO'?'<div class="num">PASO '+i+'</div>':'')+'<b>'+a.t+'</b><span>'+a.d+'</span></button>'}).join('')}
 function pedirClave(k){S._pend=k;var a=AREAS.filter(function(x){return x.k===k})[0];$('ml-t').textContent=a.ic+' '+a.t+' · Clave';val('ml-c','');$('ml-e').textContent='';abrir('m-login');setTimeout(function(){$('ml-c').focus()},100)}
 function entrar(){var k=S._pend,c=val('ml-c');if(!c)return;loading(true);
   api('login',k,c).then(function(){loading(false);cerrar('m-login');S.acceso=k;S.clave=c;
-    if(k!=='JEFE'&&k!=='TABLERO'){try{localStorage.setItem('area_equipo',k);localStorage.setItem('clave_equipo',c)}catch(e){}}
+    if(k==='IMPRESION'){try{localStorage.setItem('clave_impresion',c)}catch(e){}}
+    if(k!=='JEFE'&&k!=='TABLERO'&&k!=='IMPRESION'){try{localStorage.setItem('area_equipo',k);localStorage.setItem('clave_equipo',c)}catch(e){}}
     abrirArea(k)})
   .catch(function(e){loading(false);$('ml-e').textContent='Clave incorrecta'})}
 function salir(){pararTimer();S.acceso=null;S.clave=null;
@@ -1063,6 +1092,7 @@ function abrirArea(k){
   pararTimer();
   var a=AREAS.filter(function(x){return x.k===k})[0];$('sub').textContent=a.t;
   if(k==='CORTE')abrirCorte();
+  else if(k==='IMPRESION')abrirEstacionImpresion();
   else if(k==='ESTANTERIA')abrirEstanteria();
   else if(k==='LOGISTICA')abrirLogistica();
   else if(k==='JEFE')abrirJefe();
@@ -1227,28 +1257,85 @@ function abrirImpresion(tipo,d,n){
 function pintarPrevia(){if(!PR)return;var c=cfgImp();
   var h=PR.tipo==='mq'?htmlMarquilla(PR.d,c):htmlEtiqueta(PR.d,c,svgBarras(PR.d.codigo));
   $('pr-prev').innerHTML='<div style="transform:scale(1.6);transform-origin:top left;width:'+((PR.tipo==='mq'?c.mqAncho:c.etqAncho)*1.6)+'mm;height:'+((PR.tipo==='mq'?c.mqAlto:c.etqAlto)*1.6)+'mm">'+h+'</div>'}
-function imprimirAhora(){
-  var n=Math.floor(Number(val('pr-n')));if(!(n>0))return toast('Pon cuántas imprimir','err');
-  if(n>2000)return toast('Máximo 2000 por impresión','err');
+/* Arma el documento listo para imprimir (cada página = una marquilla o una fila de etiquetas) */
+function documentoImpresion(tipo,d,n){
   var c=cfgImp(),pag=[],ancho,alto;
-  if(PR.tipo==='mq'){ancho=c.mqAncho;alto=c.mqAlto;var m=htmlMarquilla(PR.d,c);for(var i=0;i<n;i++)pag.push('<div class="pg">'+m+'</div>')}
+  if(tipo==='mq'){ancho=c.mqAncho;alto=c.mqAlto;var m=htmlMarquilla(d,c);for(var i=0;i<n;i++)pag.push('<div class="pg">'+m+'</div>')}
   else{var cols=Math.max(1,c.etqCols);ancho=c.etqMargen+cols*c.etqAncho+(cols-1)*c.etqSep;alto=c.etqAlto;
-    var e=htmlEtiqueta(PR.d,c,svgBarras(PR.d.codigo));
+    var e=htmlEtiqueta(d,c,svgBarras(d.codigo));
     for(var j=0;j<n;j+=cols){var fila=[];for(var k=0;k<cols;k++)fila.push(j+k<n?e:'<div style="width:'+c.etqAncho+'mm"></div>');
       pag.push('<div class="pg" style="gap:'+c.etqSep+'mm;padding-left:'+c.etqMargen+'mm">'+fila.join('')+'</div>')}}
   var css=[].slice.call(document.querySelectorAll('style')).map(function(x){return x.textContent}).join('\n');
   var defs=document.getElementById('wmF').outerHTML;
-  var w=window.open('','_blank','width=520,height=640');
-  if(!w)return toast('El navegador bloqueó la ventana de impresión. Permite ventanas emergentes.','err');
-  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Imprimir '+(PR.tipo==='mq'?'marquillas':'etiquetas')+' · Lote '+esc(PR.d.lote)+'</title><style>'+css+
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+(tipo==='mq'?'Marquillas':'Etiquetas')+' · Lote '+esc(d.lote)+'</title><style>'+css+
     '@page{size:'+ancho+'mm '+alto+'mm;margin:0}html,body{margin:0;padding:0;background:#fff}'+
     '.pg{width:'+ancho+'mm;height:'+alto+'mm;display:flex;align-items:flex-start;page-break-after:always;break-after:page;overflow:hidden;position:relative;left:'+c.offX+'mm;top:'+c.offY+'mm}'+
     '.pg:last-child{page-break-after:auto;break-after:auto}</style></head><body>'+
-    '<svg width="0" height="0" style="position:absolute"><defs>'+defs+'</defs></svg>'+pag.join('')+
-    '<script>window.onload=function(){setTimeout(function(){window.focus();window.print()},400)}<\/script></body></html>');
-  w.document.close();
-  cerrar('m-print');toast('Enviando '+n+' '+(PR.tipo==='mq'?'marquillas':'etiquetas')+' a imprimir','ok');
+    '<svg width="0" height="0" style="position:absolute"><defs>'+defs+'</defs></svg>'+pag.join('')+'</body></html>';
 }
+/* Imprime sin abrir ventanas (un marco invisible). Con Chrome en modo "kiosk-printing" sale directo. */
+function imprimirEnMarco(html){return new Promise(function(ok,ko){
+  var f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
+  var hecho=false;f.srcdoc=html;
+  f.onload=function(){if(hecho||!f.contentDocument||!f.contentDocument.querySelector('.pg'))return;hecho=true;
+    setTimeout(function(){try{f.contentWindow.focus();f.contentWindow.print();setTimeout(function(){f.remove();ok()},1500)}catch(e){f.remove();ko(e)}},600)};
+  document.body.appendChild(f)})}
+function cantidadModal(){var n=Math.floor(Number(val('pr-n')));if(!(n>0)){toast('Pon cuántas imprimir','err');return 0}if(n>2000){toast('Máximo 2000 por impresión','err');return 0}return n}
+function imprimirAhora(){
+  var n=cantidadModal();if(!n)return;
+  imprimirEnMarco(documentoImpresion(PR.tipo,PR.d,n)).catch(function(){toast('No se pudo imprimir','err')});
+  cerrar('m-print');toast('Imprimiendo '+n+' '+(PR.tipo==='mq'?'marquillas':'etiquetas'),'ok');
+}
+function enviarAEstacion(){
+  var n=cantidadModal();if(!n)return;
+  var quien=S.est==='EMPAQUE'?val('e-operario'):(S.acceso==='ESTANTERIA'?val('s-operario'):'');
+  loading(true);
+  api('encolarImpresion',S.acceso,S.clave,{tipo:PR.tipo==='mq'?'MARQUILLA':'ETIQUETA',lote:PR.d.lote,ref:PR.d.ref,color:PR.d.color||'',talla:PR.d.talla,codigo:PR.d.codigo||'',cantidad:n,pedidoPor:quien})
+  .then(function(r){loading(false);cerrar('m-print');toast('📤 '+r.cantidad+' '+(r.tipo==='MARQUILLA'?'marquillas':'etiquetas')+' enviadas a la impresora','ok')}).catch(err);
+}
+
+/* ---------- ESTACIÓN DE IMPRESIÓN (computador de las impresoras) ---------- */
+function tipoEstacion(){var t='';try{t=(new URLSearchParams(location.search).get('tipo')||'').toUpperCase()}catch(e){}return t==='MARQUILLA'||t==='ETIQUETA'?t:'TODO'}
+function abrirEstacionImpresion(){
+  show('impresion');$('sub').textContent='Estación de impresión';$('btnSalir').style.display='none';
+  var t=tipoEstacion();S.impTipo=t;S.impAuto=true;S.imprimiendo=false;S.impHoy=0;
+  $('im-tipo').textContent=t==='MARQUILLA'?'🏷️ Solo MARQUILLAS (DigitalPOS)':t==='ETIQUETA'?'🏷️ Solo ETIQUETAS (TSC)':'🏷️ Marquillas y etiquetas';
+  var eq='';try{eq=localStorage.getItem('equipo_nombre')||''}catch(e){}val('im-equipo',eq||'Computador impresoras');
+  var c=cfgImp(),keys=['mqAncho','mqAlto','etqAncho','etqAlto','etqCols','etqSep','etqMargen','offX','offY'];
+  $('im-cfg').innerHTML=keys.map(function(k){return '<div><label>'+CFG_TXT[k]+'</label><input type="number" step="0.5" value="'+c[k]+'" onchange="guardarCfg(\''+k+'\',this.value)"></div>'}).join('');
+  $('im-auto').checked=true;
+  listarCola();
+  S.timer=setInterval(function(){buscarTrabajo()},5000);
+  S.rt=setInterval(listarCola,20000);
+  buscarTrabajo();
+}
+function estadoImp(txt,cls){$('im-estado').className='im-st '+(cls||'');$('im-estado').innerHTML=txt}
+function buscarTrabajo(){
+  if(!S.impAuto||S.imprimiendo)return;
+  api('tomarTrabajo',S.clave,S.impTipo,val('im-equipo')).then(function(j){
+    if(!j){estadoImp('<span class="dot"></span> Esperando órdenes…');return}
+    S.imprimiendo=true;
+    var tipo=j.TIPO==='MARQUILLA'?'mq':'etq',n=Number(j.CANTIDAD)||1;
+    estadoImp('🖨️ Imprimiendo '+n+' '+(tipo==='mq'?'marquillas':'etiquetas')+' · Lote '+esc(j.LOTE),'on');
+    imprimirEnMarco(documentoImpresion(tipo,{ref:j.REFERENCIA,color:j.COLOR,talla:j.TALLA,lote:j.LOTE,codigo:String(j.CODIGO||'')},n))
+    .then(function(){S.impHoy+=n;$('im-hoy').textContent=S.impHoy;return api('marcarImpreso',S.clave,j.ID,'IMPRESO','')})
+    .catch(function(e){return api('marcarImpreso',S.clave,j.ID,'ERROR',String(e&&e.message||e))})
+    .then(function(){S.imprimiendo=false;listarCola();setTimeout(buscarTrabajo,800)},function(){S.imprimiendo=false});
+  }).catch(function(e){estadoImp('⚠ Sin conexión, reintentando…','err')});
+}
+function listarCola(){
+  api('getColaImpresion',S.clave).then(function(rows){
+    var t=S.impTipo;rows=rows.filter(function(r){return t==='TODO'||r.TIPO===t});S._cola=rows;
+    $('im-lista').innerHTML='<table><thead><tr><th>Pedido</th><th>Tipo</th><th>Lote</th><th>Producto</th><th>Cant.</th><th>Pidió</th><th>Estado</th><th></th></tr></thead><tbody>'+
+      (rows.length?rows.map(function(r,i){var st=r.ESTADO==='IMPRESO'?'<span class="tag g">IMPRESO</span>':r.ESTADO==='ERROR'?'<span class="tag r">ERROR</span>':r.ESTADO==='IMPRIMIENDO'?'<span class="tag y">IMPRIMIENDO</span>':'<span class="tag p">PENDIENTE</span>';
+        return '<tr><td>'+esc(r.FECHA)+'</td><td>'+esc(r.TIPO)+'</td><td><b>'+esc(r.LOTE)+'</b></td><td>'+esc([r.REFERENCIA,r.COLOR,r.TALLA].filter(String).join(' · '))+'</td><td>'+esc(r.CANTIDAD)+'</td><td>'+esc(r['PEDIDO POR'])+'</td><td>'+st+'</td>'+
+        '<td><button class="btn sec" style="padding:5px 10px;font-size:13px" onclick="reimprimirCola('+i+')">Reimprimir</button></td></tr>'}).join(''):'<tr><td colspan="8" style="text-align:center;color:#999;padding:20px">Todavía no hay órdenes</td></tr>')+'</tbody></table>';
+  }).catch(function(){});
+}
+function reimprimirCola(i){var r=S._cola[i];if(!r)return;
+  imprimirEnMarco(documentoImpresion(r.TIPO==='MARQUILLA'?'mq':'etq',{ref:r.REFERENCIA,color:r.COLOR,talla:r.TALLA,lote:r.LOTE,codigo:String(r.CODIGO||'')},Number(r.CANTIDAD)||1))}
+function pruebaImpresion(tipo){imprimirEnMarco(documentoImpresion(tipo,{ref:'450EUC',color:'NEGRO',talla:'M',lote:'PRUEBA',codigo:'7707772223110'},1))}
+
 function imprimirMarquillasEst(){
   var r=S.loteS;if(!r||!r.existe)return toast('Primero escanea el lote','err');
   var x=r.lote,u=r.ultimo;
@@ -1553,6 +1640,12 @@ api('getInit').then(function(r){loading(false);S.init=r;cargarNumeros();activarC
   $('dl-clientes').innerHTML=r.clientes.map(function(c){return '<option>'+esc(c)+'</option>'}).join('');
   pintarHome();
   if(LOTE_INICIAL&&!VISTA_INICIAL){abrirConLote(codigoDe(LOTE_INICIAL));return}
+  if(VISTA_INICIAL==='impresion'){
+    $('v-home').classList.remove('on');$('btnSalir').style.display='none';
+    var ci='';try{ci=localStorage.getItem('clave_impresion')||''}catch(e){}
+    if(ci){api('login','IMPRESION',ci).then(function(){S.acceso='IMPRESION';S.clave=ci;abrirArea('IMPRESION')}).catch(function(){pedirClave('IMPRESION')})}
+    else pedirClave('IMPRESION');
+    return}
   if(VISTA_INICIAL==='tablero'){$('tv-salir').style.display='none';abrirTablero()}
   else if(VISTA_INICIAL==='jefe'){
     $('v-home').classList.remove('on');$('ml-cancel').style.display='none';
