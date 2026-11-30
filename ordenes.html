@@ -344,7 +344,7 @@ tbody tr:hover td{background:#ede9fe;cursor:pointer}
   <div class="tabs" id="j-tabs">
     <button class="on" data-t="res">📊 Resumen</button><button data-t="lotes">📦 Lotes</button>
     <button data-t="movs">🔁 Movimientos</button><button data-t="inc">⚠️ Inconsistencias</button>
-    <button data-t="ops">👥 Por operario</button>
+    <button data-t="ops">👥 Por operario</button><button data-t="imp">🖨️ Impresiones</button>
   </div>
   <div id="j-body"></div>
 </div></div>
@@ -365,6 +365,11 @@ tbody tr:hover td{background:#ede9fe;cursor:pointer}
       <button class="btn sec" onclick="pruebaImpresion('mq')">🧪 Probar marquilla</button>
       <button class="btn sec" onclick="pruebaImpresion('etq')">🧪 Probar etiqueta</button>
       <button class="btn sec" onclick="listarCola()">🔄 Actualizar lista</button>
+      <button class="btn sec btn-pausa" onclick="pausar(true)">⏸ Pausar impresión</button>
+      <button class="btn btn-seguir" style="display:none" onclick="pausar(false)">▶ Continuar impresión</button>
+    </div>
+    <div class="pausa-aviso warn" style="display:none;margin-top:10px">⏸ La impresión está en pausa. Los pedidos nuevos quedan esperando hasta que le des Continuar.</div>
+    <div style="display:none">
     </div>
     <details style="margin-top:14px"><summary style="cursor:pointer;color:var(--p);font-weight:600">⚙️ Ajustar medidas (mm) de este computador</summary>
       <div class="row" id="im-cfg" style="margin-top:10px"></div></details>
@@ -1321,7 +1326,7 @@ function estadoImp(txt,cls){$('im-estado').className='im-st '+(cls||'');$('im-es
 function buscarTrabajo(){
   if(!S.impAuto||S.imprimiendo)return;
   api('tomarTrabajo',S.clave,S.impTipo,val('im-equipo')).then(function(j){
-    if(!j){estadoImp('<span class="dot"></span> Esperando órdenes…');return}
+    if(!j){estadoImp(S.impPausa?'⏸ Impresión en pausa':'<span class="dot"></span> Esperando órdenes…',S.impPausa?'err':'');return}
     S.imprimiendo=true;
     var tipo=j.TIPO==='MARQUILLA'?'mq':'etq',n=Number(j.CANTIDAD)||1;
     estadoImp('🖨️ Imprimiendo '+n+' '+(tipo==='mq'?'marquillas':'etiquetas')+' · Lote '+esc(j.LOTE),'on');
@@ -1331,13 +1336,33 @@ function buscarTrabajo(){
     .then(function(){S.imprimiendo=false;listarCola();setTimeout(buscarTrabajo,800)},function(){S.imprimiendo=false});
   }).catch(function(e){estadoImp('⚠ Sin conexión, reintentando…','err')});
 }
+function tagCola(e){return e==='IMPRESO'?'<span class="tag g">IMPRESO</span>':e==='ERROR'?'<span class="tag r">ERROR</span>':e==='CANCELADO'?'<span class="tag r">CANCELADO</span>':e==='IMPRIMIENDO'?'<span class="tag y">IMPRIMIENDO</span>':'<span class="tag p">PENDIENTE</span>'}
+function tablaCola(rows,conReimprimir){
+  return '<table><thead><tr><th>Pedido</th><th>Tipo</th><th>Lote</th><th>Producto</th><th>Cant.</th><th>Pidió</th><th>Estado</th><th></th></tr></thead><tbody>'+
+    (rows.length?rows.map(function(r,i){var acc='';
+      if(r.ESTADO==='PENDIENTE'||r.ESTADO==='IMPRIMIENDO')acc+='<button class="btn sec" style="padding:5px 10px;font-size:13px;color:var(--bad)" onclick="cancelarCola(\''+esc(r.ID)+'\')">❌ Cancelar</button> ';
+      if(conReimprimir)acc+='<button class="btn sec" style="padding:5px 10px;font-size:13px" onclick="reimprimirCola('+i+')">Reimprimir</button>';
+      return '<tr><td>'+esc(r.FECHA)+'</td><td>'+esc(r.TIPO)+'</td><td><b>'+esc(r.LOTE)+'</b></td><td>'+esc([r.REFERENCIA,r.COLOR,r.TALLA].filter(String).join(' · '))+'</td><td>'+esc(r.CANTIDAD)+'</td><td>'+esc(r['PEDIDO POR'])+'</td><td>'+tagCola(r.ESTADO)+'</td><td style="white-space:nowrap">'+acc+'</td></tr>'}).join('')
+     :'<tr><td colspan="8" style="text-align:center;color:#999;padding:20px">Todavía no hay órdenes</td></tr>')+'</tbody></table>'}
+function pintarPausa(p){S.impPausa=!!p;
+  document.querySelectorAll('.btn-pausa').forEach(function(b){b.style.display=p?'none':'inline-block'});
+  document.querySelectorAll('.btn-seguir').forEach(function(b){b.style.display=p?'inline-block':'none'});
+  document.querySelectorAll('.pausa-aviso').forEach(function(b){b.style.display=p?'block':'none'})}
+function pausar(p){loading(true);api('pausarImpresion',S.clave,p).then(function(r){loading(false);pintarPausa(r.pausada);
+  toast(r.pausada?'⏸ Impresión en pausa: los pedidos esperan':'▶ Impresión reanudada','ok');if(!r.pausada&&S.impTipo)buscarTrabajo()}).catch(err)}
+function cancelarCola(id){
+  if(!confirmarDoble(id))return;
+  loading(true);api('cancelarImpresion',S.clave,id).then(function(r){loading(false);
+    toast(r.estabaImprimiendo?'Cancelado. Si ya salió hacia la impresora, cancélalo también en Windows':'Pedido cancelado','ok');
+    listarCola();if(S.jt==='imp')pintarJefe()}).catch(err)}
+function confirmarDoble(id){if(S._conf===id){S._conf=null;return true}S._conf=id;toast('Toca ❌ Cancelar otra vez para confirmar','err');setTimeout(function(){if(S._conf===id)S._conf=null},4000);return false}
 function listarCola(){
-  api('getColaImpresion',S.clave).then(function(rows){
-    var t=S.impTipo;rows=rows.filter(function(r){return t==='TODO'||r.TIPO===t});S._cola=rows;
-    $('im-lista').innerHTML='<table><thead><tr><th>Pedido</th><th>Tipo</th><th>Lote</th><th>Producto</th><th>Cant.</th><th>Pidió</th><th>Estado</th><th></th></tr></thead><tbody>'+
-      (rows.length?rows.map(function(r,i){var st=r.ESTADO==='IMPRESO'?'<span class="tag g">IMPRESO</span>':r.ESTADO==='ERROR'?'<span class="tag r">ERROR</span>':r.ESTADO==='IMPRIMIENDO'?'<span class="tag y">IMPRIMIENDO</span>':'<span class="tag p">PENDIENTE</span>';
-        return '<tr><td>'+esc(r.FECHA)+'</td><td>'+esc(r.TIPO)+'</td><td><b>'+esc(r.LOTE)+'</b></td><td>'+esc([r.REFERENCIA,r.COLOR,r.TALLA].filter(String).join(' · '))+'</td><td>'+esc(r.CANTIDAD)+'</td><td>'+esc(r['PEDIDO POR'])+'</td><td>'+st+'</td>'+
-        '<td><button class="btn sec" style="padding:5px 10px;font-size:13px" onclick="reimprimirCola('+i+')">Reimprimir</button></td></tr>'}).join(''):'<tr><td colspan="8" style="text-align:center;color:#999;padding:20px">Todavía no hay órdenes</td></tr>')+'</tbody></table>';
+  api('getColaImpresion',S.clave).then(function(r){
+    pintarPausa(r.pausada);
+    var t=S.impTipo||'TODO',rows=r.filas.filter(function(x){return t==='TODO'||x.TIPO===t});S._cola=rows;
+    if($('im-lista'))$('im-lista').innerHTML=tablaCola(rows,true);
+    if($('jimp-lista')&&S.jt==='imp')$('jimp-lista').innerHTML=tablaCola(rows,false);
+    if(r.pausada&&$('im-estado')&&!S.imprimiendo)estadoImp('⏸ Impresión en pausa','err');
   }).catch(function(){});
 }
 function reimprimirCola(i){var r=S._cola[i];if(!r)return;
@@ -1561,6 +1586,14 @@ function pintarJefe(){
         if(d1&&f<d1)return false;if(d2&&f>d2)return false;return true});
       $('jt').innerHTML=tablaMovs(S._rows.slice(0,1000),true)};
     ['jm-q','jm-s','jm-d1','jm-d2'].forEach(function(i){$(i).oninput=g;$(i).onchange=g});g();
+  }
+  if(S.jt==='imp'){
+    S.impTipo='TODO';
+    b.innerHTML='<div class="filters"><span class="hint" style="flex:1">Pedidos de marquillas y etiquetas enviados a la impresora</span>'+
+      '<button class="btn sec btn-pausa" onclick="pausar(true)">⏸ Pausar impresión</button><button class="btn btn-seguir" style="display:none" onclick="pausar(false)">▶ Continuar impresión</button>'+
+      '<button class="btn sec" onclick="listarCola()">🔄 Actualizar</button></div>'+
+      '<div class="pausa-aviso warn" style="display:none;margin-bottom:10px">⏸ La impresión está en pausa.</div><div class="tbl-wrap" id="jimp-lista">Cargando…</div>';
+    listarCola();
   }
   if(S.jt==='ops'){
     var ag={};J.movimientos.forEach(function(m){var k=m.OPERARIO;if(!k)return;var a=ag[k]=ag[k]||{n:0,r:0,e:0,i:0,est:{}};
