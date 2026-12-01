@@ -1282,21 +1282,25 @@ function documentoImpresion(tipo,d,n){
     var e=htmlEtiqueta(d,c,svgBarras(d.codigo));
     for(var j=0;j<n;j+=cols){var fila=[];for(var k=0;k<cols;k++)fila.push(j+k<n?e:'<div style="width:'+c.etqAncho+'mm"></div>');
       pag.push({h:fila.join(''),st:'gap:'+c.etqSep+'mm;padding-left:'+c.etqMargen+'mm'})}}
-  // Giro: si la impresora tiene el papel "acostado" (como en BarTender), se manda la página ya girada
+  // Giro: si la impresora tiene el papel "acostado" (como en BarTender), se manda la página ya girada.
+  // Cada página es un SVG (un solo bloque), así Chrome no puede partir una marquilla en varias hojas.
   var g=((Number(tipo!=='etq'?c.mqGiro:c.etqGiro)||0)%360+360)%360;g=Math.round(g/90)*90%360;
   var lado=g===90||g===270,pw=lado?alto:ancho,ph=lado?ancho:alto;
-  var tr=g===90?'rotate(90deg) translateY(-100%)':g===180?'rotate(180deg) translate(-100%,-100%)':g===270?'rotate(-90deg) translateX(-100%)':'none';
+  var PX=96/25.4,W=ancho*PX,H=alto*PX;
+  var tr=g===90?'rotate(90) translate(0,'+(-H)+')':g===180?'rotate(180) translate('+(-W)+','+(-H)+')':g===270?'rotate(-90) translate('+(-W)+',0)':'';
   var css=[].slice.call(document.querySelectorAll('style')).map(function(x){return x.textContent}).join('\n');
   var defs=document.getElementById('wmF').outerHTML;
-  return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+(tipo==='mq'?'Marquillas':'Etiquetas')+' · Lote '+esc(d.lote)+'</title><style>'+css+
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+(tipo==='etq'?'Etiquetas':'Marquillas')+' · Lote '+esc(d.lote||'')+'</title><style>'+css+
     '@page{size:'+pw+'mm '+ph+'mm;margin:0}html,body{margin:0;padding:0;background:#fff}'+
     '@media print{body *{visibility:visible !important}html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'+
-    '.pg{width:'+pw+'mm;height:'+ph+'mm;page-break-after:always;break-after:page;overflow:hidden;position:relative}'+
-    '.pg:last-child{page-break-after:auto;break-after:auto}'+
-    '.pin{position:absolute;left:'+c.offX+'mm;top:'+c.offY+'mm;width:'+ancho+'mm;height:'+alto+'mm;display:flex;align-items:flex-start;transform-origin:0 0;transform:'+tr+'}'+
+    '.pg{width:'+pw+'mm;height:'+ph+'mm;page-break-after:always;break-after:page;overflow:hidden;break-inside:avoid}'+
+    '.pg:last-child{page-break-after:auto;break-after:auto}.pg>svg{display:block}'+
+    '.pin{width:'+ancho+'mm;height:'+alto+'mm;display:flex;align-items:flex-start;position:relative}'+
     '</style></head><body>'+
     '<svg width="0" height="0" style="position:absolute"><defs>'+defs+'</defs></svg>'+
-    pag.map(function(p){return '<div class="pg"><div class="pin" style="'+p.st+'">'+p.h+'</div></div>'}).join('')+'</body></html>';
+    pag.map(function(p){return '<div class="pg"><svg xmlns="http://www.w3.org/2000/svg" width="'+(pw*PX).toFixed(2)+'" height="'+(ph*PX).toFixed(2)+'">'+
+      '<g transform="translate('+(c.offX*PX).toFixed(2)+','+(c.offY*PX).toFixed(2)+') '+tr+'"><foreignObject x="0" y="0" width="'+W.toFixed(2)+'" height="'+H.toFixed(2)+'">'+
+      '<div xmlns="http://www.w3.org/1999/xhtml" class="pin" style="'+p.st+'">'+p.h+'</div></foreignObject></g></svg></div>'}).join('')+'</body></html>';
 }
 /* Imprime sin abrir ventanas (un marco invisible). Con Chrome en modo "kiosk-printing" sale directo. */
 function imprimirEnMarco(html){return new Promise(function(ok,ko){
