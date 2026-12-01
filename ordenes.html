@@ -364,6 +364,7 @@ tbody tr:hover td{background:#ede9fe;cursor:pointer}
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
       <button class="btn sec" onclick="pruebaImpresion('mq')">🧪 Probar marquilla</button>
       <button class="btn sec" onclick="pruebaImpresion('etq')">🧪 Probar etiqueta</button>
+      <button class="btn sec" onclick="pruebaImpresion('cal')">📏 Prueba de medidas (marquilla)</button>
       <button class="btn sec" onclick="listarCola()">🔄 Actualizar lista</button>
       <button class="btn sec btn-pausa" onclick="pausar(true)">⏸ Pausar impresión</button>
       <button class="btn btn-seguir" style="display:none" onclick="pausar(false)">▶ Continuar impresión</button>
@@ -1238,6 +1239,17 @@ function htmlMarquilla(d,c){
     '<div class="mc" style="'+t(97.4)+'">MADE IN COLOMBIA WITH HEART</div>'+
     '<div class="lt" style="'+t(100.2)+'">LOTE: '+esc(d.lote)+'</div>'+
     '<div class="cut" style="'+t(110.8)+'"></div></div>'}
+/* Prueba de medidas: borde, flechas y regla en mm, del mismo tamaño que la marquilla */
+function htmlCalibracion(c){
+  var W=c.mqAncho,H=c.mqAlto,t='';
+  for(var y=10;y<H;y+=10)t+='<div style="position:absolute;left:0;top:'+y+'mm;width:'+(y%50?3:6)+'mm;border-top:.3mm solid #000"></div><div style="position:absolute;left:6.5mm;top:'+(y-1.3)+'mm;font-size:2.2mm;font-weight:700">'+y+'</div>';
+  for(var x=5;x<W;x+=5)t+='<div style="position:absolute;top:0;left:'+x+'mm;height:3mm;border-left:.3mm solid #000"></div>';
+  return '<div class="lbl" style="width:'+W+'mm;height:'+H+'mm;border:.4mm solid #000;font-family:Arial">'+t+
+    '<div style="position:absolute;top:4mm;left:0;right:0;text-align:center;font-weight:900;font-size:3.2mm">▲ ARRIBA</div>'+
+    '<div style="position:absolute;bottom:3mm;left:0;right:0;text-align:center;font-weight:900;font-size:3.2mm">ABAJO ▼</div>'+
+    '<div style="position:absolute;top:45%;left:0;right:0;text-align:center;font-size:2.6mm;font-weight:700">PRUEBA<br>'+W+' × '+H+' mm<br>giro '+c.mqGiro+'°</div>'+
+    '<div style="position:absolute;top:30%;left:1mm;font-size:2.2mm;font-weight:900">IZQ</div>'+
+    '<div style="position:absolute;top:30%;right:1mm;font-size:2.2mm;font-weight:900">DER</div></div>'}
 function htmlEtiqueta(d,c,bc){
   // Posiciones medidas sobre la etiqueta impresa, en proporción al alto
   var t=function(f){return 'top:'+(f*c.etqAlto).toFixed(2)+'mm'};
@@ -1265,13 +1277,13 @@ function pintarPrevia(){if(!PR)return;var c=cfgImp();
 /* Arma el documento listo para imprimir (cada página = una marquilla o una fila de etiquetas) */
 function documentoImpresion(tipo,d,n){
   var c=cfgImp(),pag=[],ancho,alto;
-  if(tipo==='mq'){ancho=c.mqAncho;alto=c.mqAlto;var m=htmlMarquilla(d,c);for(var i=0;i<n;i++)pag.push({h:m,st:''})}
+  if(tipo==='mq'||tipo==='cal'){ancho=c.mqAncho;alto=c.mqAlto;var m=tipo==='cal'?htmlCalibracion(c):htmlMarquilla(d,c);for(var i=0;i<n;i++)pag.push({h:m,st:''})}
   else{var cols=Math.max(1,c.etqCols);ancho=c.etqMargen+cols*c.etqAncho+(cols-1)*c.etqSep;alto=c.etqAlto;
     var e=htmlEtiqueta(d,c,svgBarras(d.codigo));
     for(var j=0;j<n;j+=cols){var fila=[];for(var k=0;k<cols;k++)fila.push(j+k<n?e:'<div style="width:'+c.etqAncho+'mm"></div>');
       pag.push({h:fila.join(''),st:'gap:'+c.etqSep+'mm;padding-left:'+c.etqMargen+'mm'})}}
   // Giro: si la impresora tiene el papel "acostado" (como en BarTender), se manda la página ya girada
-  var g=((Number(tipo==='mq'?c.mqGiro:c.etqGiro)||0)%360+360)%360;g=Math.round(g/90)*90%360;
+  var g=((Number(tipo!=='etq'?c.mqGiro:c.etqGiro)||0)%360+360)%360;g=Math.round(g/90)*90%360;
   var lado=g===90||g===270,pw=lado?alto:ancho,ph=lado?ancho:alto;
   var tr=g===90?'rotate(90deg) translateY(-100%)':g===180?'rotate(180deg) translate(-100%,-100%)':g===270?'rotate(-90deg) translateX(-100%)':'none';
   var css=[].slice.call(document.querySelectorAll('style')).map(function(x){return x.textContent}).join('\n');
