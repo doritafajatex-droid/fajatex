@@ -1238,7 +1238,7 @@ function htmlMarquilla(d,c){
     '<div class="ic" style="'+t(92.8)+'">'+ICONOS.lavar+ICONOS.nohierro+ICONOS.sombra+'</div>'+
     '<div class="mc" style="'+t(97.4)+'">MADE IN COLOMBIA WITH HEART</div>'+
     '<div class="lt" style="'+t(100.2)+'">LOTE: '+esc(d.lote)+'</div>'+
-    '<div class="cut" style="'+t(110.8)+'"></div></div>'}
+    '<div class="cut" style="'+t(110.2)+'"></div></div>'}
 /* Prueba de medidas: borde, flechas y regla en mm, del mismo tamaño que la marquilla */
 function htmlCalibracion(c){
   var W=c.mqAncho,H=c.mqAlto,t='';
@@ -1287,18 +1287,19 @@ function documentoImpresion(tipo,d,n){
   var g=((Number(tipo!=='etq'?c.mqGiro:c.etqGiro)||0)%360+360)%360;g=Math.round(g/90)*90%360;
   var lado=g===90||g===270,pw=lado?alto:ancho,ph=lado?ancho:alto;
   var PX=96/25.4,W=ancho*PX,H=alto*PX;
+  var phB=Math.max(ph-0.8,1); // un poco menos que la hoja: evita que Chrome agregue una página en blanco al final
   var tr=g===90?'rotate(90) translate(0,'+(-H)+')':g===180?'rotate(180) translate('+(-W)+','+(-H)+')':g===270?'rotate(-90) translate('+(-W)+',0)':'';
   var css=[].slice.call(document.querySelectorAll('style')).map(function(x){return x.textContent}).join('\n');
   var defs=document.getElementById('wmF').outerHTML;
   return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+(tipo==='etq'?'Etiquetas':'Marquillas')+' · Lote '+esc(d.lote||'')+'</title><style>'+css+
-    '@page{size:'+pw+'mm '+ph+'mm;margin:0}html,body{margin:0;padding:0;background:#fff}'+
+    '@page{size:'+pw+'mm '+ph+'mm;margin:0}html,body{margin:0;padding:0;background:#fff;height:auto;overflow:hidden}'+
     '@media print{body *{visibility:visible !important}html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'+
-    '.pg{width:'+pw+'mm;height:'+ph+'mm;page-break-after:always;break-after:page;overflow:hidden;break-inside:avoid}'+
+    '.pg{width:'+pw+'mm;height:'+phB+'mm;page-break-after:always;break-after:page;overflow:hidden;break-inside:avoid}'+
     '.pg:last-child{page-break-after:auto;break-after:auto}.pg>svg{display:block}'+
     '.pin{width:'+ancho+'mm;height:'+alto+'mm;display:flex;align-items:flex-start;position:relative}'+
     '</style></head><body>'+
     '<svg width="0" height="0" style="position:absolute"><defs>'+defs+'</defs></svg>'+
-    pag.map(function(p){return '<div class="pg"><svg xmlns="http://www.w3.org/2000/svg" width="'+(pw*PX).toFixed(2)+'" height="'+(ph*PX).toFixed(2)+'">'+
+    pag.map(function(p){return '<div class="pg"><svg xmlns="http://www.w3.org/2000/svg" width="'+(pw*PX).toFixed(2)+'" height="'+(phB*PX).toFixed(2)+'">'+
       '<g transform="translate('+(c.offX*PX).toFixed(2)+','+(c.offY*PX).toFixed(2)+') '+tr+'"><foreignObject x="0" y="0" width="'+W.toFixed(2)+'" height="'+H.toFixed(2)+'">'+
       '<div xmlns="http://www.w3.org/1999/xhtml" class="pin" style="'+p.st+'">'+p.h+'</div></foreignObject></g></svg></div>'}).join('')+'</body></html>';
 }
