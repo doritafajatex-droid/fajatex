@@ -1198,7 +1198,7 @@ function pararScanner(){SCAN_CB=null;if(QR){var q=QR;QR=null;q.stop().then(funct
 
 /* ---------- MARQUILLAS Y ETIQUETAS ---------- */
 var LOGO_BN='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAACgCAYAAACLz2ctAAADj0lEQVR42u3dQZIjIQxEUSB8/yszu9lN93R0FZLQywu4Cn1nIsB4DKJATUPwX9rGF4DZYTPmBiMVaGrhpdPCpj5NXnCrkxcDnZpd/zK3Q3dt/SbwgOjBgde2nhN4QPSgwGtb3wk8IEZqgW9YiPfNAF7Xmi/wcUMAgq/tWE+DIZI7OyD4mhvAAh9F1mKBjyJrssBHkbVZ4KPIGk3wBVd7/3xY5pzXsDHBlw+wRDC+zscHfPWgO5xapQnfgDsQY+9H8qwI4AYeCKMieAPvyu54VgBwAw+EI2gdEHzWCcMABB8IwwAEHwiv+00I+Bpocb/68B3amnul9gt8nC+SgQU+8EVC+DF2Zw8O7L3/GZmJT8ak217Z4HsfkO+eKSF88wSAovdyVzoJoWUY8IXqw/2AF7lfvLjfBt+osRDN/cD3OCuL+1EFB1Qp7veKCy7uB77sDsj96DUXXNyP+2V2QO5Hr7qgnRDu54peAqBDBxQSwxxQ/IpgAqDul/uFxPCy/kfZHFCV6JgLmgOSJsT8D4BEACQAakDoaCPCAc3/RLA1QACKXwqJ4ZXsz6up2fUd5oA0slzNIYILzU2LN0d/r+/4KHLNZ/jqnsGbLycqu5QScfmjzhuAlnoACDr6HkB/Lgi4kEaEA4JOBANv2IojAiCNbqd0AEjmgNT3fCIAwQZAkIngYSkFZADkbAAkoAEQcAAkwI2DC9FGGXwhP0yyEwI+W3EEQCIAit/eABp1cjMCuZyIaLiciEQwkS5YB9wKQKNPx+KXA5IIJgASAZAA2L4R0QGfbUA44HAZUdYInhyQ3nY/DkiaEALgEMMUEb8ckESwLhiAQwzrgiPilwNSiQieIpXecD8OSGWaEJMjetz9OCCVWobhgvQ4KxyQSi1Ec0F6lBEOSOW24rggPcbGOvVBBD4RTFedhpkOItBvWVhRH0zgeyqCQQg+B1LFau8T0SrN/cIdEITgC49gEIIvfA4IQvCFNyEgBF94FwxC8IUvw4AQfOHrgNN6IfiiF6JVGHzhOyEgBF/4VtzMFq/iN7ZG6/YX/Aoy8CWozUjwj4kR13WALwcLM8vfdlI/+DIcx2JDjeHLBgA3bFj7ZUDAB0AQth3jzAUXyQ1qvQwY+DwYN+x7EKTYgALxsrpWjTkgXlLP6vMsIBav4y0T/Q08LwBGNQPgpTBO3yYgqo8XvBrKlrWw23AeTGNuMI5BaXyJMusPiC/nZHuVW7AAAAAASUVORK5CYII=';
-var CFG_DEF={mqAncho:25,mqAlto:112,mqGiro:270,etqAncho:35,etqAlto:65,etqCols:3,etqSep:3,etqMargen:1.5,etqGiro:0,offX:0,offY:0};
+var CFG_DEF={mqAncho:25,mqAlto:112,mqGiro:270,etqAncho:35,etqAlto:65,etqCols:3,etqSep:0,etqMargen:0,etqGiro:0,offX:0,offY:0};
 var CFG_TXT={mqGiro:'Marquilla · girar (0, 90, 180 o 270)',etqGiro:'Etiqueta · girar (0, 90, 180 o 270)',mqAncho:'Marquilla · ancho',mqAlto:'Marquilla · largo',etqAncho:'Etiqueta · ancho',etqAlto:'Etiqueta · alto',etqCols:'Etiquetas por fila',etqSep:'Espacio entre etiquetas',etqMargen:'Margen izquierdo',offX:'Correr a la derecha',offY:'Correr hacia abajo'};
 function cfgImp(){var c={};try{c=JSON.parse(localStorage.getItem('cfg_impresion')||'{}')}catch(e){}var o={};for(var k in CFG_DEF)o[k]=(c[k]===undefined||c[k]==='')?CFG_DEF[k]:Number(c[k]);return o}
 function guardarCfg(k,v){var c=cfgImp();c[k]=Number(v);try{localStorage.setItem('cfg_impresion',JSON.stringify(c))}catch(e){};pintarPrevia()}
@@ -1292,10 +1292,11 @@ function documentoImpresion(tipo,d,n){
   var css=[].slice.call(document.querySelectorAll('style')).map(function(x){return x.textContent}).join('\n');
   var defs=document.getElementById('wmF').outerHTML;
   return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+(tipo==='etq'?'Etiquetas':'Marquillas')+' · Lote '+esc(d.lote||'')+'</title><style>'+css+
-    '@page{size:'+pw+'mm '+ph+'mm;margin:0}html,body{margin:0;padding:0;background:#fff;height:auto;overflow:hidden}'+
+    '@page{size:'+pw+'mm '+ph+'mm;margin:0}html,body{margin:0 !important;padding:0 !important;background:#fff;min-height:0 !important;height:'+(pag.length*phB).toFixed(2)+'mm !important;overflow:hidden !important}'+
     '@media print{body *{visibility:visible !important}html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'+
-    '.pg{width:'+pw+'mm;height:'+phB+'mm;page-break-after:always;break-after:page;overflow:hidden;break-inside:avoid}'+
-    '.pg:last-child{page-break-after:auto;break-after:auto}.pg>svg{display:block}'+
+    // el salto va ANTES de cada marquilla (menos la primera): así nunca queda una hoja en blanco al final, ni en Chrome viejo (Windows 7)
+    '.pg{width:'+pw+'mm;height:'+phB+'mm;overflow:hidden;page-break-inside:avoid;break-inside:avoid;page-break-after:auto;break-after:auto}'+
+    '.pg+.pg{page-break-before:always;break-before:page}.pg>svg{display:block}'+
     '.pin{width:'+ancho+'mm;height:'+alto+'mm;display:flex;align-items:flex-start;position:relative}'+
     '</style></head><body>'+
     '<svg width="0" height="0" style="position:absolute"><defs>'+defs+'</defs></svg>'+
