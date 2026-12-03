@@ -353,7 +353,7 @@ tbody tr:hover td{background:#ede9fe;cursor:pointer}
 <div class="view" id="v-impresion"><div class="wrap" style="max-width:1200px">
   <div class="st-head"><span class="ic">🖨️</span><div><div class="num" id="im-tipo"></div><h2>Estación de impresión</h2></div></div>
   <div class="kpis">
-    <div class="kpi" style="grid-column:span 2"><div class="im-st" id="im-estado"><span class="dot"></span> Esperando órdenes…</div><div class="l">Deja esta página abierta. Las órdenes de Estantería y Empaque se imprimen solas.</div></div>
+    <div class="kpi" style="grid-column:span 2"><div class="im-st" id="im-estado"><span class="dot"></span> Esperando órdenes…</div><div class="l" id="im-hint">Deja esta página abierta. Las órdenes de Estantería y Empaque se imprimen solas.</div></div>
     <div class="kpi g"><div class="v" id="im-hoy">0</div><div class="l">Impresas en esta sesión</div></div>
   </div>
   <div class="card">
@@ -362,10 +362,10 @@ tbody tr:hover td{background:#ede9fe;cursor:pointer}
       <div><label>Imprimir automáticamente</label><label style="display:flex;gap:10px;align-items:center;font-weight:500;color:var(--tx);margin-top:10px"><input type="checkbox" id="im-auto" style="width:22px;height:22px" onchange="S.impAuto=this.checked"> Sí, imprimir apenas llegue la orden</label></div>
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
-      <button class="btn sec" onclick="pruebaImpresion('mq')">🧪 Probar marquilla</button>
-      <button class="btn sec" onclick="pruebaImpresion('etq')">🧪 Probar etiqueta</button>
-      <button class="btn sec" onclick="pruebaImpresion('cal')">📏 Prueba de medidas (marquilla)</button>
-      <button class="btn sec" onclick="pruebaImpresion('lote')">🧪 Probar etiqueta de lote (corte)</button>
+      <button class="btn sec pr-t" data-t="MARQUILLA" onclick="pruebaImpresion('mq')">🧪 Probar marquilla</button>
+      <button class="btn sec pr-t" data-t="ETIQUETA" onclick="pruebaImpresion('etq')">🧪 Probar etiqueta</button>
+      <button class="btn sec pr-t" data-t="MARQUILLA" onclick="pruebaImpresion('cal')">📏 Prueba de medidas (marquilla)</button>
+      <button class="btn sec pr-t" data-t="LOTE" onclick="pruebaImpresion('lote')">🧪 Probar etiqueta de lote (corte)</button>
       <button class="btn sec" onclick="listarCola()">🔄 Actualizar lista</button>
       <button class="btn sec btn-pausa" onclick="pausar(true)">⏸ Pausar impresión</button>
       <button class="btn btn-seguir" style="display:none" onclick="pausar(false)">▶ Continuar impresión</button>
@@ -1387,6 +1387,9 @@ function abrirEstacionImpresion(){
   var eq='';try{eq=localStorage.getItem('equipo_nombre')||''}catch(e){}val('im-equipo',eq||'Computador impresoras');
   var c=cfgImp(),keys=['mqGiro','mqAncho','mqAlto','etqGiro','etqAncho','etqAlto','etqCols','etqSep','etqMargen','offX','offY'];
   $('im-cfg').innerHTML=keys.map(function(k){return '<div><label>'+CFG_TXT[k]+'</label><input type="number" step="0.5" value="'+c[k]+'" onchange="guardarCfg(\''+k+'\',this.value)"></div>'}).join('');
+  // Solo se ven los botones de prueba del tipo de esta estación (TODO = todos)
+  document.querySelectorAll('#v-impresion .pr-t').forEach(function(b){b.style.display=(t==='TODO'||b.getAttribute('data-t')===t)?'':'none'});
+  $('im-hint').textContent='Deja esta página abierta. '+(t==='LOTE'?'Las etiquetas QR que pida Corte se imprimen solas.':t==='MARQUILLA'?'Las marquillas que pida Estantería se imprimen solas.':t==='ETIQUETA'?'Las etiquetas que pida Empaque se imprimen solas.':'Las órdenes de Corte, Estantería y Empaque se imprimen solas.');
   if(t==='LOTE'){var p=cfgPT();$('im-cfg').innerHTML='<div><label>Etiqueta de lote · ancho (máx. 48)</label><input id="im-pt-an" type="number" step="1" value="'+p.an+'" onchange="guardarPT(\'im-\')"></div><div><label>Etiqueta de lote · alto</label><input id="im-pt-al" type="number" step="1" value="'+p.al+'" onchange="guardarPT(\'im-\')"></div>'}
   $('im-auto').checked=true;
   listarCola();
