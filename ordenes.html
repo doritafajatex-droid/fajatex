@@ -416,6 +416,10 @@ tbody tr:hover td{background:#ede9fe;cursor:pointer}
   <p class="hint">Imprime esta etiqueta y pégala en el paquete para que las demás áreas lo escaneen.</p>
   <div id="etq-print"><div class="etq"><div class="q" id="etq-qr"></div><div class="d" id="etq-d"></div></div></div>
   <div style="display:flex;gap:10px"><button class="btn sec" style="flex:1" onclick="cerrar('m-etq')">Cerrar</button><button class="btn" style="flex:1" onclick="imprimirEtq()">🖨️ Imprimir</button></div>
+  <button class="btn big" style="margin-top:10px;width:100%" onclick="etiquetaImagen()">📲 Imprimir en la PT-260 (imagen)</button>
+  <details style="margin-top:8px"><summary class="hint" style="cursor:pointer">⚙️ Medida de la etiqueta PT-260 (mm)</summary>
+    <div style="display:flex;gap:8px;margin-top:6px"><label style="flex:1">Ancho<input id="pt-an" type="number" step="1" min="20" max="80" onchange="guardarPT()"></label><label style="flex:1">Alto<input id="pt-al" type="number" step="1" min="15" max="120" onchange="guardarPT()"></label></div>
+  </details>
 </div></div>
 
 <div class="modal" id="m-hist"><div class="mbox wide"><div id="mh-body"></div>
@@ -1157,8 +1161,41 @@ function mostrarEtiqueta(l){
   $('etq-qr').innerHTML='';
   new QRCode($('etq-qr'),{text:urlLote(l.LOTE),width:120,height:120,correctLevel:QRCode.CorrectLevel.L});
   $('etq-d').innerHTML='<b>LOTE '+esc(l.LOTE)+'</b>'+(l.TRAZO?'Trazo '+esc(l.TRAZO)+'<br>':'')+esc(l.REFERENCIA)+' · '+esc(l.COLOR)+' · T. '+esc(l.TALLA)+'<br>'+esc(l.CANTIDAD)+' unds · '+esc(l.CLIENTE)+'<br>Ingreso: '+esc(l['FECHA INGRESO A PLANTA'])+(l['CODIGO DE BARRAS']?'<br>Cód. '+esc(l['CODIGO DE BARRAS']):'');
+  ETQ_L=l;var c=cfgPT();$('pt-an').value=c.an;$('pt-al').value=c.al;
   abrir('m-etq');
 }
+/* ---- Etiqueta como IMAGEN para impresoras de celular (PT-260 por Bluetooth) ---- */
+var ETQ_L=null;
+function cfgPT(){var c={};try{c=JSON.parse(localStorage.getItem('cfg_pt')||'{}')}catch(e){}return {an:Number(c.an)||50,al:Number(c.al)||30}}
+function guardarPT(){var an=Number(val('pt-an')),al=Number(val('pt-al'));if(!(an>=20&&al>=15)){toast('Medida no válida','err');return}try{localStorage.setItem('cfg_pt',JSON.stringify({an:an,al:al}))}catch(e){};toast('Medida guardada: '+an+' × '+al+' mm')}
+function lienzoEtiquetaPT(l){
+  var c=cfgPT(),MM=8,W=Math.round(c.an*MM),H=Math.round(c.al*MM);   // 8 puntos por mm = 203 dpi (térmica)
+  var cv=document.createElement('canvas');cv.width=W;cv.height=H;var g=cv.getContext('2d');
+  g.fillStyle='#fff';g.fillRect(0,0,W,H);g.fillStyle='#000';g.textBaseline='top';
+  var m=Math.round(1.5*MM),q=Math.min(H-2*m,Math.round(W*0.42));
+  // QR del lote (enlace) a la izquierda
+  var tmp=document.createElement('div');new QRCode(tmp,{text:urlLote(l.LOTE),width:q,height:q,correctLevel:QRCode.CorrectLevel.M});
+  var qc=tmp.querySelector('canvas');if(qc)g.drawImage(qc,m,Math.round((H-q)/2),q,q);
+  // Textos a la derecha, ajustados al ancho disponible
+  var x=m+q+Math.round(1.5*MM),aw=W-x-m;
+  function linea(t,px,bold,y){t=String(t||'');var f=px;g.font=(bold?'bold ':'')+f+'px Arial';while(f>10&&g.measureText(t).width>aw){f--;g.font=(bold?'bold ':'')+f+'px Arial'}g.fillText(t,x,y);return y+Math.round(f*1.18)}
+  var filas=[['LOTE '+l.LOTE,1,1.9],[l.TRAZO?'Trazo '+l.TRAZO:'',1,1],[l.REFERENCIA,1,1.1],[[l.COLOR,'T. '+l.TALLA].filter(Boolean).join(' · '),0,1],[(l.CANTIDAD||'')+' unds',1,1],[l.CLIENTE,0,0.9]].filter(function(r){return String(r[0]).trim()});
+  var base=Math.max(14,Math.min(Math.round((H-2*m)/(filas.length+1.2)),Math.round(3.6*MM)));
+  var tot=filas.reduce(function(a,r){return a+Math.round(base*r[2]*1.18)},0),y=Math.max(m,Math.round((H-tot)/2));
+  filas.forEach(function(r){y=linea(r[0],Math.round(base*r[2]),r[1],y)});
+  return cv;
+}
+function etiquetaImagen(){
+  if(!ETQ_L){toast('Primero abre un lote','err');return}
+  var cv=lienzoEtiquetaPT(ETQ_L),nombre='lote-'+String(ETQ_L.LOTE).replace(/[^\w-]/g,'')+'.png';
+  cv.toBlob(function(b){
+    var f=null;try{f=new File([b],nombre,{type:'image/png'})}catch(e){}
+    if(f&&navigator.canShare&&navigator.canShare({files:[f]})){
+      navigator.share({files:[f],title:'Etiqueta lote '+ETQ_L.LOTE}).catch(function(e){if(e&&e.name!=='AbortError')descargarImg(b,nombre)});
+    }else descargarImg(b,nombre);
+  },'image/png');
+}
+function descargarImg(b,nombre){var u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=nombre;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000);toast('📥 Imagen guardada: ábrela desde la app de la impresora')}
 function imprimirEtq(){
   var img=$('etq-qr').querySelector('img'),cv=$('etq-qr').querySelector('canvas');
   var src=(cv&&cv.toDataURL())||(img&&img.src)||'';
