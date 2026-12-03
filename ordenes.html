@@ -1387,8 +1387,8 @@ function abrirEstacionImpresion(){
   var eq='';try{eq=localStorage.getItem('equipo_nombre')||''}catch(e){}val('im-equipo',eq||'Computador impresoras');
   var c=cfgImp(),keys=['mqGiro','mqAncho','mqAlto','etqGiro','etqAncho','etqAlto','etqCols','etqSep','etqMargen','offX','offY'];
   $('im-cfg').innerHTML=keys.map(function(k){return '<div><label>'+CFG_TXT[k]+'</label><input type="number" step="0.5" value="'+c[k]+'" onchange="guardarCfg(\''+k+'\',this.value)"></div>'}).join('');
-  // Solo se ven los botones de prueba del tipo de esta estación (TODO = todos)
-  document.querySelectorAll('#v-impresion .pr-t').forEach(function(b){b.style.display=(t==='TODO'||b.getAttribute('data-t')===t)?'':'none'});
+  // La estación de corte (LOTE) solo ve su prueba; las de marquillas/etiquetas quedan como estaban
+  document.querySelectorAll('#v-impresion .pr-t').forEach(function(b){var dt=b.getAttribute('data-t');b.style.display=(t==='LOTE'?dt==='LOTE':(dt!=='LOTE'||t==='TODO'))?'':'none'});
   $('im-hint').textContent='Deja esta página abierta. '+(t==='LOTE'?'Las etiquetas QR que pida Corte se imprimen solas.':t==='MARQUILLA'?'Las marquillas que pida Estantería se imprimen solas.':t==='ETIQUETA'?'Las etiquetas que pida Empaque se imprimen solas.':'Las órdenes de Corte, Estantería y Empaque se imprimen solas.');
   if(t==='LOTE'){var p=cfgPT();$('im-cfg').innerHTML='<div><label>Etiqueta de lote · ancho (máx. 48)</label><input id="im-pt-an" type="number" step="1" value="'+p.an+'" onchange="guardarPT(\'im-\')"></div><div><label>Etiqueta de lote · alto</label><input id="im-pt-al" type="number" step="1" value="'+p.al+'" onchange="guardarPT(\'im-\')"></div>'}
   $('im-auto').checked=true;
