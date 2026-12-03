@@ -365,6 +365,7 @@ tbody tr:hover td{background:#ede9fe;cursor:pointer}
       <button class="btn sec" onclick="pruebaImpresion('mq')">🧪 Probar marquilla</button>
       <button class="btn sec" onclick="pruebaImpresion('etq')">🧪 Probar etiqueta</button>
       <button class="btn sec" onclick="pruebaImpresion('cal')">📏 Prueba de medidas (marquilla)</button>
+      <button class="btn sec" onclick="pruebaImpresion('lote')">🧪 Probar etiqueta de lote (corte)</button>
       <button class="btn sec" onclick="listarCola()">🔄 Actualizar lista</button>
       <button class="btn sec btn-pausa" onclick="pausar(true)">⏸ Pausar impresión</button>
       <button class="btn btn-seguir" style="display:none" onclick="pausar(false)">▶ Continuar impresión</button>
@@ -416,7 +417,9 @@ tbody tr:hover td{background:#ede9fe;cursor:pointer}
   <p class="hint">Imprime esta etiqueta y pégala en el paquete para que las demás áreas lo escaneen.</p>
   <div id="etq-print"><div class="etq"><div class="q" id="etq-qr"></div><div class="d" id="etq-d"></div></div></div>
   <div style="display:flex;gap:10px"><button class="btn sec" style="flex:1" onclick="cerrar('m-etq')">Cerrar</button><button class="btn" style="flex:1" onclick="imprimirEtq()">🖨️ Imprimir</button></div>
-  <button class="btn big" style="margin-top:10px;width:100%" onclick="etiquetaImagen()">📲 Imprimir en la PT-260 (imagen)</button>
+  <div style="display:flex;gap:8px;align-items:flex-end;margin-top:10px"><label style="width:90px">Copias<input id="pt-n" type="number" min="1" max="50" value="1"></label>
+    <button class="btn big" style="flex:1" onclick="enviarLoteCola()">📤 Enviar a la impresora de corte</button></div>
+  <button class="btn sec" style="margin-top:8px;width:100%" onclick="etiquetaImagen()">📲 Imagen para el celular (app DLabel)</button>
   <details style="margin-top:8px"><summary class="hint" style="cursor:pointer">⚙️ Medida de la etiqueta PT-260 (mm)</summary>
     <div style="display:flex;gap:8px;margin-top:6px"><label style="flex:1">Ancho<input id="pt-an" type="number" step="1" min="20" max="80" onchange="guardarPT()"></label><label style="flex:1">Alto<input id="pt-al" type="number" step="1" min="15" max="120" onchange="guardarPT()"></label></div>
   </details>
@@ -1166,8 +1169,8 @@ function mostrarEtiqueta(l){
 }
 /* ---- Etiqueta como IMAGEN para impresoras de celular (PT-260 por Bluetooth) ---- */
 var ETQ_L=null;
-function cfgPT(){var c={};try{c=JSON.parse(localStorage.getItem('cfg_pt')||'{}')}catch(e){}return {an:Number(c.an)||50,al:Number(c.al)||30}}
-function guardarPT(){var an=Number(val('pt-an')),al=Number(val('pt-al'));if(!(an>=20&&al>=15)){toast('Medida no válida','err');return}try{localStorage.setItem('cfg_pt',JSON.stringify({an:an,al:al}))}catch(e){};toast('Medida guardada: '+an+' × '+al+' mm')}
+function cfgPT(){var c={};try{c=JSON.parse(localStorage.getItem('cfg_pt')||'{}')}catch(e){}return {an:Number(c.an)||48,al:Number(c.al)||30}}
+function guardarPT(px){px=px||'';var an=Number(val(px+'pt-an')),al=Number(val(px+'pt-al'));if(!(an>=20&&al>=15)){toast('Medida no válida','err');return}try{localStorage.setItem('cfg_pt',JSON.stringify({an:an,al:al}))}catch(e){};toast('Medida guardada: '+an+' × '+al+' mm')}
 function lienzoEtiquetaPT(l){
   var c=cfgPT(),MM=8,W=Math.round(c.an*MM),H=Math.round(c.al*MM);   // 8 puntos por mm = 203 dpi (térmica)
   var cv=document.createElement('canvas');cv.width=W;cv.height=H;var g=cv.getContext('2d');
@@ -1190,19 +1193,32 @@ function etiquetaImagen(){
   var cv=lienzoEtiquetaPT(ETQ_L),nombre='lote-'+String(ETQ_L.LOTE).replace(/[^\w-]/g,'')+'.png';
   cv.toBlob(function(b){
     var f=null;try{f=new File([b],nombre,{type:'image/png'})}catch(e){}
-    if(f&&navigator.canShare&&navigator.canShare({files:[f]})){
+    var movil=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));
+    if(movil&&f&&navigator.canShare&&navigator.canShare({files:[f]})){
       navigator.share({files:[f],title:'Etiqueta lote '+ETQ_L.LOTE}).catch(function(e){if(e&&e.name!=='AbortError')descargarImg(b,nombre)});
     }else descargarImg(b,nombre);
   },'image/png');
 }
 function descargarImg(b,nombre){var u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=nombre;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000);toast('📥 Imagen guardada: ábrela desde la app de la impresora')}
+/* Documento de impresión de etiquetas de LOTE (PT-260): una página por copia, sin hoja en blanco al final */
+function documentoLote(l,n){
+  var c=cfgPT(),src=lienzoEtiquetaPT(l).toDataURL('image/png'),pg='',k;n=Math.max(1,Math.min(50,Math.floor(n)||1));
+  for(k=0;k<n;k++)pg+='<div class="pg"><img src="'+src+'"></div>';
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Lote '+esc(l.LOTE)+'</title><style>@page{size:'+c.an+'mm '+c.al+'mm;margin:0}html,body{margin:0;padding:0;background:#fff;overflow:hidden}'+
+    '.pg{width:'+c.an+'mm;height:'+(c.al-0.8)+'mm;overflow:hidden;page-break-inside:avoid;break-inside:avoid}.pg+.pg{page-break-before:always;break-before:page}.pg img{display:block;width:'+c.an+'mm;height:'+c.al+'mm}</style></head><body>'+pg+'</body></html>';
+}
 function imprimirEtq(){
-  var img=$('etq-qr').querySelector('img'),cv=$('etq-qr').querySelector('canvas');
-  var src=(cv&&cv.toDataURL())||(img&&img.src)||'';
-  var w=window.open('','_blank','width=420,height=320');
-  if(!w){window.print();return}
-  w.document.write('<html><head><title>Etiqueta</title><style>body{font-family:Arial;margin:8px}.e{border:2px solid #000;border-radius:8px;padding:10px;display:flex;gap:12px;align-items:center;width:360px}b{font-size:24px;display:block}</style></head><body><div class="e"><img src="'+src+'" width="120"><div>'+$('etq-d').innerHTML+'</div></div><script>setTimeout(function(){print()},300)<\/script></body></html>');
-  w.document.close();
+  // Imprime en la impresora de ESTE equipo
+  if(!ETQ_L){toast('Primero abre un lote','err');return}
+  imprimirEnMarco(documentoLote(ETQ_L,Number(val('pt-n'))||1)).catch(function(){toast('No se pudo imprimir','err')});
+}
+function enviarLoteCola(){
+  // Manda la etiqueta a la cola: la imprime sola la estación de impresión de corte (acceso directo CORTE)
+  if(!ETQ_L){toast('Primero abre un lote','err');return}
+  var n=Math.floor(Number(val('pt-n')))||1;if(n<1||n>50){toast('Copias entre 1 y 50','err');return}
+  loading(true);
+  api('encolarImpresion',S.acceso,S.clave,{tipo:'LOTE',lote:ETQ_L.LOTE,ref:ETQ_L.REFERENCIA||'',color:ETQ_L.COLOR||'',talla:ETQ_L.TALLA||'',codigo:ETQ_L['CODIGO DE BARRAS']||'',cantidad:n,pedidoPor:ETQ_L['OPERARIO CORTE']||''})
+  .then(function(){loading(false);toast('📤 Etiqueta del lote '+ETQ_L.LOTE+' enviada a la impresora de corte','ok')}).catch(err);
 }
 
 /* ---------- ESCÁNER (cámara) ---------- */
@@ -1363,14 +1379,15 @@ function enviarAEstacion(){
 }
 
 /* ---------- ESTACIÓN DE IMPRESIÓN (computador de las impresoras) ---------- */
-function tipoEstacion(){var t='';try{t=(new URLSearchParams(location.search).get('tipo')||'').toUpperCase()}catch(e){}return t==='MARQUILLA'||t==='ETIQUETA'?t:'TODO'}
+function tipoEstacion(){var t='';try{t=(new URLSearchParams(location.search).get('tipo')||'').toUpperCase()}catch(e){}return t==='MARQUILLA'||t==='ETIQUETA'||t==='LOTE'?t:'TODO'}
 function abrirEstacionImpresion(){
   show('impresion');$('sub').textContent='Estación de impresión';$('btnSalir').style.display='none';
   var t=tipoEstacion();S.impTipo=t;S.impAuto=true;S.imprimiendo=false;S.impHoy=0;
-  $('im-tipo').textContent=t==='MARQUILLA'?'🏷️ Solo MARQUILLAS (DigitalPOS)':t==='ETIQUETA'?'🏷️ Solo ETIQUETAS (TSC)':'🏷️ Marquillas y etiquetas';
+  $('im-tipo').textContent=t==='MARQUILLA'?'🏷️ Solo MARQUILLAS (DigitalPOS)':t==='ETIQUETA'?'🏷️ Solo ETIQUETAS (TSC)':t==='LOTE'?'🏷️ Solo etiquetas de LOTE (corte · PT-260)':'🏷️ Marquillas y etiquetas';
   var eq='';try{eq=localStorage.getItem('equipo_nombre')||''}catch(e){}val('im-equipo',eq||'Computador impresoras');
   var c=cfgImp(),keys=['mqGiro','mqAncho','mqAlto','etqGiro','etqAncho','etqAlto','etqCols','etqSep','etqMargen','offX','offY'];
   $('im-cfg').innerHTML=keys.map(function(k){return '<div><label>'+CFG_TXT[k]+'</label><input type="number" step="0.5" value="'+c[k]+'" onchange="guardarCfg(\''+k+'\',this.value)"></div>'}).join('');
+  if(t==='LOTE'){var p=cfgPT();$('im-cfg').innerHTML='<div><label>Etiqueta de lote · ancho (máx. 48)</label><input id="im-pt-an" type="number" step="1" value="'+p.an+'" onchange="guardarPT(\'im-\')"></div><div><label>Etiqueta de lote · alto</label><input id="im-pt-al" type="number" step="1" value="'+p.al+'" onchange="guardarPT(\'im-\')"></div>'}
   $('im-auto').checked=true;
   listarCola();
   S.timer=setInterval(function(){buscarTrabajo()},5000);
@@ -1383,9 +1400,11 @@ function buscarTrabajo(){
   api('tomarTrabajo',S.clave,S.impTipo,val('im-equipo')).then(function(j){
     if(!j){estadoImp(S.impPausa?'⏸ Impresión en pausa':'<span class="dot"></span> Esperando órdenes…',S.impPausa?'err':'');return}
     S.imprimiendo=true;
-    var tipo=j.TIPO==='MARQUILLA'?'mq':'etq',n=Number(j.CANTIDAD)||1;
-    estadoImp('🖨️ Imprimiendo '+n+' '+(tipo==='mq'?'marquillas':'etiquetas')+' · Lote '+esc(j.LOTE),'on');
-    imprimirEnMarco(documentoImpresion(tipo,{ref:j.REFERENCIA,color:j.COLOR,talla:j.TALLA,lote:j.LOTE,codigo:String(j.CODIGO||'')},n))
+    var tipo=j.TIPO==='MARQUILLA'?'mq':j.TIPO==='LOTE'?'lote':'etq',n=Number(j.CANTIDAD)||1;
+    estadoImp('🖨️ Imprimiendo '+n+' '+(tipo==='mq'?'marquillas':tipo==='lote'?'etiquetas de lote':'etiquetas')+' · Lote '+esc(j.LOTE),'on');
+    (tipo==='lote'
+      ? api('getLote',j.LOTE).then(function(r){var l=(r&&r.lote)||{LOTE:j.LOTE,REFERENCIA:j.REFERENCIA,COLOR:j.COLOR,TALLA:j.TALLA};return imprimirEnMarco(documentoLote(l,n))})
+      : imprimirEnMarco(documentoImpresion(tipo,{ref:j.REFERENCIA,color:j.COLOR,talla:j.TALLA,lote:j.LOTE,codigo:String(j.CODIGO||'')},n)))
     .then(function(){S.impHoy+=n;$('im-hoy').textContent=S.impHoy;return api('marcarImpreso',S.clave,j.ID,'IMPRESO','')})
     .catch(function(e){return api('marcarImpreso',S.clave,j.ID,'ERROR',String(e&&e.message||e))})
     .then(function(){S.imprimiendo=false;listarCola();setTimeout(buscarTrabajo,800)},function(){S.imprimiendo=false});
@@ -1421,8 +1440,9 @@ function listarCola(){
   }).catch(function(){});
 }
 function reimprimirCola(i){var r=S._cola[i];if(!r)return;
+  if(r.TIPO==='LOTE'){api('getLote',r.LOTE).then(function(x){imprimirEnMarco(documentoLote((x&&x.lote)||{LOTE:r.LOTE,REFERENCIA:r.REFERENCIA,COLOR:r.COLOR,TALLA:r.TALLA},Number(r.CANTIDAD)||1))}).catch(err);return}
   imprimirEnMarco(documentoImpresion(r.TIPO==='MARQUILLA'?'mq':'etq',{ref:r.REFERENCIA,color:r.COLOR,talla:r.TALLA,lote:r.LOTE,codigo:String(r.CODIGO||'')},Number(r.CANTIDAD)||1))}
-function pruebaImpresion(tipo){imprimirEnMarco(documentoImpresion(tipo,{ref:'450EUC',color:'NEGRO',talla:'M',lote:'PRUEBA',codigo:'7707772223110'},1))}
+function pruebaImpresion(tipo){if(tipo==='lote'){imprimirEnMarco(documentoLote({LOTE:'PRUEBA',TRAZO:'000',REFERENCIA:'REF',COLOR:'NEGRO',TALLA:'M',CANTIDAD:100,CLIENTE:'CLIENTE'},1));return}imprimirEnMarco(documentoImpresion(tipo,{ref:'450EUC',color:'NEGRO',talla:'M',lote:'PRUEBA',codigo:'7707772223110'},1))}
 
 function imprimirMarquillasEst(){
   var r=S.loteS;if(!r||!r.existe)return toast('Primero escanea el lote','err');
