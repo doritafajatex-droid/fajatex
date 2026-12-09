@@ -64,9 +64,15 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--p2);box-
 .btn:disabled{opacity:.5}
 .scan{background:var(--pd)}
 .toggle{display:flex;gap:12px}
+.toggle.t3 button{font-size:15px}
+.bod{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:14px}.bod:empty{display:none}
+.bod div{background:#fff;border:1px solid var(--pm);border-radius:12px;padding:8px 10px;text-align:center}.bod b{display:block;font-size:24px}.bod span{font-size:12px;color:var(--mut)}
+.bod .pend{border-color:#f59e0b;background:#fffbeb}.bod .ok{border-color:#6ee7b7;background:#ecfdf5}
+.lmsg{padding:10px 12px;border-radius:10px;font-weight:600}.lmsg.ok{background:#ecfdf5;color:#065f46}.lmsg.w{background:#fffbeb;color:#92400e}.lmsg.b{background:#fef2f2;color:#991b1b}
 .toggle button{flex:1;padding:18px;font-size:19px;font-weight:700;border-radius:14px;border:3px solid var(--pm);background:#fff;color:var(--mut)}
 .toggle button.si.on{background:var(--bad);border-color:var(--bad);color:#fff}
 .toggle button.no.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.toggle button[data-v].on{background:var(--p);border-color:var(--p);color:#fff}
 .info{background:var(--pl);border:2px dashed var(--pm);border-radius:14px;padding:14px 16px;display:none;margin-top:14px}
 .info.on{display:block}
 .info .t{font-size:20px;font-weight:800;color:var(--pd)}
@@ -271,7 +277,7 @@ tbody tr:hover td{background:#ede9fe;cursor:pointer}
 
 <!-- ================= LOGÍSTICA ================= -->
 <div class="view" id="v-logistica"><div class="wrap">
-  <div class="st-head"><span class="ic">🚚</span><div><div class="num">PASO 8</div><h2>Logística · Recibido</h2></div></div>
+  <div class="st-head"><span class="ic">🚚</span><div><div class="num">PASO 8</div><h2>Logística · Ingreso a bodega</h2></div></div>
   <div class="card">
     <h3>1 · Escanea el paquete</h3>
     <div class="lote-bar">
@@ -282,20 +288,27 @@ tbody tr:hover td{background:#ede9fe;cursor:pointer}
     <div class="info" id="l-info"></div>
   </div>
   <div class="card" id="l-form" style="opacity:.45;pointer-events:none">
-    <h3>2 · Recibe en Logística</h3>
+    <h3>2 · Ingreso a bodega</h3>
     <div class="row">
       <div><label>¿Quién recibe? <i>*</i></label><select id="l-operario"></select></div>
-      <div><label>Unidades recibidas <i>*</i></label><input type="number" id="l-rec" min="0" inputmode="numeric"></div>
-    </div><br>
-    <div class="row">
-      <div><label>¿De qué paso viene? <i>*</i></label><select id="l-vpaso"></select></div>
-      <div><label>¿De quién lo recibe? <i>*</i></label><select id="l-rde"></select></div>
+      <div><label>Número de entrada <i>*</i></label><input id="l-entrada" autocomplete="off" placeholder="Ej. 4944"></div>
     </div>
-    <div class="hint" id="l-dif"></div><br>
-    <label>¿El paquete tiene inconsistencias? <i>*</i></label>
-    <div class="toggle" id="l-tog"><button class="si" onclick="setIncL('SI')">⚠️ SÍ</button><button class="no" onclick="setIncL('NO')">✅ NO</button></div>
-    <div id="l-obs-w" style="display:none;margin-top:12px"><label>¿Cuál? (opcional)</label><textarea id="l-obs" rows="2" placeholder="Describe brevemente"></textarea></div>
-    <button class="btn big" onclick="guardarLogistica()">✅ Recibir y marcar ENTREGADO</button>
+    <div class="bod" id="l-cuentas"></div>
+    <div id="l-tipo-w" style="display:none;margin-top:12px"><label>¿Qué unidades entran? <i>*</i></label>
+      <div class="toggle" id="l-tipo"><button data-v="NORMAL" onclick="setTipoL('NORMAL')">📦 Del lote</button><button data-v="REPROCESO" onclick="setTipoL('REPROCESO')">🔁 Vuelven de reproceso</button></div></div>
+    <br><div class="row">
+      <div><label>Unidades que entran <i>*</i></label><input type="number" id="l-rec" min="0" inputmode="numeric"></div>
+      <div><label>Unidades tipo B <span class="hint">(si hay)</span></label><input type="number" id="l-tipob" min="0" inputmode="numeric" placeholder="0"></div>
+    </div>
+    <div id="l-dif" style="margin-top:12px"></div>
+    <div id="l-mot-w" style="display:none;margin-top:12px"><label>¿Qué pasó con las unidades que faltan? <i>*</i></label>
+      <div class="toggle t3" id="l-mot"><button data-v="REPROCESO" onclick="setMotL('REPROCESO')">🔁 Van a reproceso</button><button data-v="PENDIENTE" onclick="setMotL('PENDIENTE')">⏳ Llegan después</button><button data-v="FALTANTE" onclick="setMotL('FALTANTE')">❓ Faltante</button></div>
+      <div id="l-rep-w" style="display:none;margin-top:10px"><label>¿Cuántas van a reproceso?</label><input type="number" id="l-arep" min="1" inputmode="numeric"></div>
+    </div>
+    <label id="l-exc-w" style="display:none;margin-top:12px;font-weight:600;color:var(--bad)"><input type="checkbox" id="l-exc" style="width:20px;height:20px;vertical-align:middle"> Confirmo que entran unidades de más</label>
+    <div style="margin-top:12px"><label id="l-obs-l">Observación <span class="hint">(opcional)</span></label><textarea id="l-obs" rows="2" placeholder="Qué pasó, dónde quedó, quién la tiene…"></textarea></div>
+    <button class="btn big" id="l-btn" onclick="guardarLogistica()">📥 Registrar ingreso</button>
+    <div id="l-hist" style="margin-top:14px"></div>
   </div>
 </div></div>
 
@@ -1047,8 +1060,8 @@ function comboize(id,kind){
   sel._cbSync();
 }
 function activarCombos(){
-  ['c-operario','c-ea','s-operario','e-operario','e-rde','e-ea','l-operario','l-rde'].forEach(function(id){comboize(id,'persona')});
-  ['e-paso','e-vpaso','e-epaso','l-vpaso'].forEach(function(id){comboize(id,'paso')});
+  ['c-operario','c-ea','s-operario','e-operario','e-rde','e-ea','l-operario'].forEach(function(id){comboize(id,'persona')});
+  ['e-paso','e-vpaso','e-epaso'].forEach(function(id){comboize(id,'paso')});
 }
 function hoyStr(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
 function hace(iso){if(!iso)return'';var m=Math.round((Date.now()-new Date(iso))/60000);if(m<1)return'ahora';if(m<60)return'hace '+m+' min';var h=Math.floor(m/60);if(h<24)return'hace '+h+' h';return'hace '+Math.floor(h/24)+' d'}
@@ -1496,46 +1509,86 @@ function guardarEstanteria(){
 function abrirLogistica(){
   opts('l-operario',personasDe('LOGISTICA'),'Selecciona…');
   try{var m=localStorage.getItem('op_LOGISTICA');if(m)val('l-operario',m)}catch(e){}
-  opts('l-vpaso',todosPasos().filter(function(p){return N(p)!=='LOGISTICA'&&N(p)!=='CORTE'}));
-  $('l-vpaso').onchange=function(){llenarPersonas('l-rde',val('l-vpaso'))};
-  $('l-rec').oninput=difLog;
+  ['l-rec','l-tipob','l-arep'].forEach(function(id){$(id).oninput=difLog});
+  $('l-exc').onchange=difLog;
   limpiarLogistica();show('logistica');setTimeout(function(){$('l-lote').focus()},150);
   if(S.pendLote){val('l-lote',S.pendLote);S.pendLote='';$('banner-lote').className='info';cargarLoteLog()}
 }
-function limpiarLogistica(){val('l-lote','');val('l-rec','');val('l-obs','');setIncL('');$('l-dif').textContent='';
-  $('l-info').className='info';$('l-form').style.opacity=.45;$('l-form').style.pointerEvents='none';
-  // Logística recibe de Marly (Estantería)
-  val('l-vpaso','Estantería');$('l-vpaso').onchange();}
-function setIncL(v){S.incL=v;document.querySelector('#l-tog .si').classList.toggle('on',v==='SI');document.querySelector('#l-tog .no').classList.toggle('on',v==='NO');$('l-obs-w').style.display=v==='SI'?'block':'none'}
-function difLog(){var c=Number(S.loteL&&S.loteL.lote.CANTIDAD)||0,r=val('l-rec');if(r===''||!c){$('l-dif').textContent='';return}
-  var d=c-Number(r);$('l-dif').innerHTML=d===0?'<span style="color:var(--ok)">✔ Llegaron las '+c+' unidades del lote</span>':'<span class="warn">⚠ El lote era de '+c+' unidades: diferencia de '+d+'</span>'}
+function limpiarLogistica(){
+  ['l-lote','l-entrada','l-rec','l-tipob','l-arep','l-obs'].forEach(function(id){val(id,'')});$('l-exc').checked=false;
+  S.loteL=null;setTipoL('NORMAL');setMotL('');$('l-dif').innerHTML='';$('l-cuentas').innerHTML='';$('l-hist').innerHTML='';$('l-tipo-w').style.display='none';
+  $('l-info').className='info';$('l-form').style.opacity=.45;$('l-form').style.pointerEvents='none';difLog();
+}
+function marcaTog(id,v){document.querySelectorAll('#'+id+' button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-v')===v)})}
+function setTipoL(v){S.tipoL=v;marcaTog('l-tipo',v);difLog()}
+function setMotL(v){S.motL=v;marcaTog('l-mot',v);$('l-rep-w').style.display=v==='REPROCESO'?'block':'none';difLog()}
+function cuentasL(){return S.loteL&&S.loteL.bodega||null}
+function difLog(){
+  var c=cuentasL(),r=val('l-rec'),b=Number(val('l-tipob'))||0,msg=$('l-dif'),btn=$('l-btn');
+  $('l-mot-w').style.display='none';$('l-exc-w').style.display='none';
+  var obligatoria=false;
+  if(!c||(r===''&&!b)){msg.innerHTML='';btn.textContent='📥 Registrar ingreso';marcaObs(false);return}
+  var entran=(Number(r)||0)+b,quedan=c.pendientes-entran;
+  if(quedan===0){msg.innerHTML='<div class="lmsg ok">✔ Con este ingreso entran todas las unidades: el lote queda <b>ENTREGADO y CERRADO</b>.</div>';btn.textContent='✅ Registrar ingreso y CERRAR lote'}
+  else if(quedan>0){
+    msg.innerHTML='<div class="lmsg w">⚠ Faltan <b>'+quedan+'</b> de '+c.pendientes+' pendientes. El lote sigue <b>abierto</b> hasta que llegue a 0.</div>';
+    $('l-mot-w').style.display='block';btn.textContent='📥 Registrar ingreso parcial (quedan '+quedan+')';
+    if(S.motL==='REPROCESO'&&!val('l-arep'))val('l-arep',quedan);
+    obligatoria=S.motL==='FALTANTE';
+  }else{
+    msg.innerHTML='<div class="lmsg b">⚠ Entran <b>'+(-quedan)+'</b> unidades de más (pendientes: '+c.pendientes+'). Revisa el conteo antes de registrar.</div>';
+    $('l-exc-w').style.display='block';btn.textContent='✅ Registrar ingreso y CERRAR lote';obligatoria=true;
+  }
+  marcaObs(obligatoria);
+}
+function marcaObs(ob){$('l-obs-l').innerHTML=ob?'Observación <i>*</i> <span class="hint">(obligatoria: explica qué pasó)</span>':'Observación <span class="hint">(opcional)</span>'}
 function cargarLoteLog(){
   var l=codigoDe(val('l-lote'));val('l-lote',l);if(!l)return toast('Escanea o escribe el lote','err');
   loading(true);
-  api('getLote',l).then(function(r){loading(false);
+  api('getLoteLogistica',l).then(function(r){loading(false);
     $('l-info').className='info on';
-    if(!r.existe){$('l-info').innerHTML='<span class="warn">El lote '+esc(l)+' no existe. Debe registrarse primero en CORTE.</span>';return}
-    S.loteL=r;var x=r.lote,u=r.ultimo;
+    if(!r.existe){$('l-info').innerHTML='<span class="warn">El lote '+esc(l)+' no existe. Debe registrarse primero en CORTE.</span>';$('l-form').style.opacity=.45;$('l-form').style.pointerEvents='none';return}
+    S.loteL=r;var x=r.lote,u=r.ultimo,c=r.bodega||{pendientes:Number(x.CANTIDAD)||0};
+    var cerrado=x['LOTE TERMINADO']==='SI'||(x.ESTADO==='ENTREGADO'&&c.pendientes<=0);
     $('l-info').innerHTML='<div class="t">Lote '+esc(x.LOTE)+(x.TRAZO?' · Trazo '+esc(x.TRAZO):'')+'</div><div class="chips">'+
       ['REFERENCIA','COLOR','TALLA','CLIENTE'].map(function(k){return '<span class="chip">'+esc(x[k])+'</span>'}).join('')+
       '<span class="chip">'+esc(x.CANTIDAD)+' unds del lote</span>'+
       (u?'<span class="chip">Último: '+esc(u.PASO)+' · '+esc(u.OPERARIO)+'</span>':'')+
-      (x.ESTADO==='ENTREGADO'?'<span class="chip g">Ya fue recibido en Logística</span>':'')+'</div>';
-    $('l-form').style.opacity=1;$('l-form').style.pointerEvents='auto';
-    if(u&&!val('l-rec'))val('l-rec',u['UNDS ENTREGADAS']);
+      (cerrado?'<span class="chip g">✔ Lote cerrado: ya entró completo a bodega</span>':x.ESTADO==='ENTREGA PARCIAL'?'<span class="chip" style="background:#fffbeb;border-color:#f59e0b">Entrega parcial</span>':'')+'</div>';
+    $('l-cuentas').innerHTML=
+      '<div><b>'+esc(c.cantidad)+'</b><span>Unidades del lote</span></div>'+
+      '<div class="ok"><b>'+esc((c.ingresadas||0)+(c.reprocesoIngresadas||0))+'</b><span>Ya ingresadas</span></div>'+
+      (c.tipoB?'<div><b>'+esc(c.tipoB)+'</b><span>Tipo B</span></div>':'')+
+      (c.reprocesoPendiente?'<div class="pend"><b>'+esc(c.reprocesoPendiente)+'</b><span>En reproceso</span></div>':'')+
+      '<div class="'+(c.pendientes>0?'pend':'ok')+'"><b>'+esc(Math.max(c.pendientes,0))+'</b><span>Pendientes</span></div>';
+    $('l-tipo-w').style.display=c.reprocesoPendiente>0?'block':'none';
+    setTipoL(c.reprocesoPendiente>0&&c.reprocesoPendiente>=c.pendientes?'REPROCESO':'NORMAL');
+    var ing=r.ingresos||[];
+    $('l-hist').innerHTML=ing.length?'<label>Ingresos anteriores de este lote</label><div class="tbl-wrap"><table><thead><tr><th>Fecha</th><th>Entrada</th><th>Tipo</th><th>Unds</th><th>Tipo B</th><th>Quedaron</th><th>Qué pasó</th><th>Recibió</th></tr></thead><tbody>'+
+      ing.map(function(g){return '<tr><td>'+esc(g['FECHA HORA'])+'</td><td><b>'+esc(g['NUMERO DE ENTRADA'])+'</b></td><td>'+esc(g['TIPO DE INGRESO'])+'</td><td>'+esc(g['UNDS INGRESADAS'])+'</td><td>'+esc(g['UND TIPO B']||'')+'</td><td>'+esc(Math.max(Number(g['PENDIENTES DESPUES'])||0,0))+'</td><td>'+esc([g['QUE PASO CON LA DIFERENCIA'],g.OBSERVACION].filter(String).join(': '))+'</td><td>'+esc(g.RECIBE)+'</td></tr>'}).join('')+'</tbody></table></div>':'';
+    $('l-form').style.opacity=cerrado?.45:1;$('l-form').style.pointerEvents=cerrado?'none':'auto';
+    if(!cerrado){val('l-rec',c.pendientes>0?c.pendientes:'');setTimeout(function(){$('l-entrada').focus()},100)}
     difLog();
   }).catch(err);
 }
 function guardarLogistica(){
-  var d={lote:val('l-lote'),operario:val('l-operario'),vienePaso:val('l-vpaso'),recibeDe:val('l-rde'),recibidas:val('l-rec'),inconsistencia:S.incL,observacion:val('l-obs')};
-  var ids={operario:'l-operario',vienePaso:'l-vpaso',recibeDe:'l-rde',recibidas:'l-rec'};
+  var c=cuentasL();if(!c)return toast('Escanea el lote','err');
+  var d={lote:val('l-lote'),operario:val('l-operario'),entrada:val('l-entrada').trim(),tipo:S.tipoL||'NORMAL',unidades:val('l-rec'),tipoB:val('l-tipob')||0,
+    motivo:S.motL||'',aReproceso:val('l-arep'),confirmaExceso:$('l-exc').checked,observacion:val('l-obs').trim()};
+  var ids={operario:'l-operario',entrada:'l-entrada',unidades:'l-rec'};
   var falta=Object.keys(ids).filter(function(k){var bad=d[k]==='';$(ids[k]).classList.toggle('bad-f',bad);return bad});
-  if(!d.lote)return toast('Escanea el lote','err');
-  if(falta.length)return toast('Completa todos los campos obligatorios','err');
-  if(!d.inconsistencia)return toast('Indica si el paquete tiene inconsistencias','err');
+  if(falta.length)return toast('Completa quién recibe, número de entrada y unidades','err');
+  var entran=(Number(d.unidades)||0)+(Number(d.tipoB)||0),quedan=c.pendientes-entran;
+  if(entran<=0)return toast('Escribe cuántas unidades entran','err');
+  if(quedan>0&&!d.motivo)return toast('Indica qué pasó con las '+quedan+' unidades que faltan','err');
+  if(quedan>0&&d.motivo==='FALTANTE'&&!d.observacion)return toast('Explica en la observación qué pasó con el faltante','err');
+  if(quedan<0&&!d.confirmaExceso)return toast('Confirma que entran unidades de más','err');
+  if(quedan<0&&!d.observacion)return toast('Explica en la observación por qué entran de más','err');
   try{localStorage.setItem('op_LOGISTICA',d.operario)}catch(e){}
   loading(true);
-  api('registrarLogistica',S.clave,d).then(function(r){loading(false);toast('Lote '+r.lote+' ENTREGADO ✔','ok');limpiarLogistica();$('l-lote').focus()}).catch(err);
+  api('registrarLogistica',S.clave,d).then(function(r){loading(false);
+    toast(r.cerrado?'Lote '+r.lote+' ENTREGADO y cerrado ✔':'Ingreso registrado · lote '+r.lote+' queda con '+r.pendientes+' pendientes','ok');
+    limpiarLogistica();$('l-lote').focus()}).catch(err);
 }
 
 /* ---------- ESTACIONES (Ensamble → Empaque) ---------- */
@@ -1620,7 +1673,7 @@ function abrirJefe(){
 }
 function cargarJefe(l){if(l)loading(true);api('getJefe',S.clave).then(function(r){loading(false);S.jefe=r;S.ver=r.version;
   $('j-upd').textContent='Actualizado '+new Date().toLocaleTimeString();
-  $('j-sync').textContent=r.ultimaSync?'Sheets base sincronizado: '+r.ultimaSync:'Sheets base: sin sincronizar aún';pintarJefe()}).catch(err)}
+  $('j-sync').innerHTML=esc(r.ultimaSync?'Sheets base sincronizado: '+r.ultimaSync:'Sheets base: sin sincronizar aún')+(r.urlIngresos?' · <a href="'+esc(r.urlIngresos)+'" target="_blank">📒 Sheets de ingresos a bodega</a>':'');pintarJefe()}).catch(err)}
 function sincronizar(){loading(true);api('sincronizarAhora',S.clave).then(function(r){loading(false);toast(r.mensaje,'ok');cargarJefe(false)}).catch(err)}
 function pintarJefe(){
   var J=S.jefe;if(!J)return;var b=$('j-body');
@@ -1742,6 +1795,7 @@ function cargarTablero(){
         (l.TRAZO?'<div style="color:var(--mut)">Trazo '+esc(l.TRAZO)+'</div>':'')+'<div class="rf">'+esc(l.REFERENCIA)+' · '+esc(l.COLOR)+' · '+esc(l.TALLA)+'</div><div>'+esc(l.CLIENTE)+' · <b>'+esc(l['ULTIMAS UNDS ENTREGADAS']||l.CANTIDAD)+'</b>/'+esc(l.CANTIDAD)+' u</div>'+
         '<div class="ps">'+esc(l['PASO ACTUAL'])+(l.RESPONSABLE?' · '+esc(String(l.RESPONSABLE).split(' ').slice(-2).join(' ')):'')+'</div>'+
         (l['ENTREGA A PASO']?'<div class="to">→ '+esc(l['ENTREGA A PASO'])+(l['ENTREGA A']?' · '+esc(String(l['ENTREGA A']).split(' ').slice(-2).join(' ')):'')+'</div>':'')+
+        (l.ESTADO==='ENTREGA PARCIAL'?'<div style="color:#b45309;font-weight:700;margin-top:3px">⏳ Faltan '+esc(l['UNIDADES PENDIENTES'])+' u por ingresar</div>':'')+
         (l.INCONSISTENCIA==='SI'?'<div style="color:var(--bad);font-weight:700;margin-top:3px">⚠ Inconsistencia</div>':'')+'</div>'}).join(''):'<div class="empty">Sin paquetes</div>')+'</div></div>'}).join('');
   }).catch(function(){});
 }
