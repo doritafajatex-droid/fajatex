@@ -1164,6 +1164,13 @@ function actualizarCodigo(){
     return;
   }
   var r=val('c-ref'),c=val('c-color'),t=val('c-talla');
+  // Si escriben un modelo de body (101, BODY 101) o un código de body (NG-101), pasa sola a Bodys con sus colores
+  var cat=catBody(),mb=N(r).match(/^(?:BODY\s*)?(\d{3})$/),mc=N(r).match(/^([A-Z]{2,3})[-' ]?(\d{3})$/);
+  if((mb&&cat.modelos[mb[1]])||(mc&&cat.colores[mc[1]]&&cat.modelos[mc[2]])){
+    var mod=mb?mb[1]:mc[2];setTipoCorte('BODY');val('c-mod',mod);coloresBody();
+    if(mc)val('c-color',cat.colores[mc[1]]);val('c-ref','');actualizarCodigo();
+    toast('Es un body: escoge el color de la lista','ok');return;
+  }
   if(!r||!c||!t){val('c-cod','');$('c-cod-h').textContent='Escribe referencia, color y talla';return}
   var cod=(S.init.codigos||{})[claveProducto(r,c,t)]||'';
   val('c-cod',cod);
