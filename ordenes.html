@@ -236,9 +236,12 @@ tbody tr:hover td{background:#ede9fe;cursor:pointer}
       <div><label>Fecha ingresada <i>*</i></label><input type="date" id="c-fecha"></div>
       <div><label>Cliente <i>*</i></label><input id="c-cliente" list="dl-clientes" placeholder="Ej: FAJATEX"></div>
     </div><br>
+    <label>¿Qué se corta? <i>*</i></label>
+    <div class="toggle" id="c-tipo" style="margin-bottom:14px"><button data-v="FAJA" onclick="setTipoCorte('FAJA')">🩱 Fajas</button><button data-v="BODY" onclick="setTipoCorte('BODY')">👚 Bodys</button></div>
     <div class="row">
       <div><label>Número de trazo <i>*</i></label><input id="c-trazo" placeholder="Ej: 125"></div>
-      <div><label>Referencia <i>*</i></label><input id="c-ref" placeholder="Ej: 450EUC"></div>
+      <div id="c-ref-w"><label>Referencia <i>*</i></label><input id="c-ref" placeholder="Ej: 450EUC"></div>
+      <div id="c-mod-w" style="display:none"><label>Modelo de body <i>*</i></label><select id="c-mod"></select></div>
       <div><label>Color <i>*</i></label><select id="c-color"></select></div>
       <div><label>Talla <i>*</i></label><select id="c-talla"></select></div>
       <div><label>Cantidad <i>*</i></label><input type="number" id="c-cant" min="1" inputmode="numeric" placeholder="0"></div>
@@ -270,7 +273,7 @@ tbody tr:hover td{background:#ede9fe;cursor:pointer}
       <div><label>Encargada <i>*</i></label><select id="s-operario"></select></div>
       <div><label>Fecha en que pasa a Ensamble <i>*</i></label><input type="date" id="s-fecha"></div>
     </div>
-    <button class="btn sec big" onclick="imprimirMarquillasEst()">🏷️ Imprimir marquillas</button>
+    <button class="btn sec big" id="btn-mq" onclick="imprimirMarquillasEst()">🏷️ Imprimir marquillas</button>
     <button class="btn big" onclick="guardarEstanteria()">💾 Guardar</button>
   </div>
 </div></div>
@@ -1130,7 +1133,36 @@ function abrirArea(k){
 /* Código de barras: se busca con referencia + color + talla */
 function claveProducto(ref,color,talla){var r=N(ref).replace(/[\s\/\-.]/g,''),c=N(color);if(c==='NEGRA')c='NEGRO';
   var t=N(talla).replace(/\s/g,'');t={XXL:'2XL',XXXL:'3XL',XXS:'2XS'}[t]||t;return r+'|'+c+'|'+t}
+/* BODYS: modelo + color → código PREFIJO-MODELO (ej. BL-101). Talla única, sin marquilla ni etiqueta */
+function catBody(){return (S.init&&S.init.bodys)||{colores:{},modelos:{},codigos:[]}}
+function esBody(x){return /^BODY\b/.test(N(x&&x.REFERENCIA))||/^[A-Z]{2,3}-\d{3}$/.test(String(x&&x['CODIGO DE BARRAS']||''))}
+function setTipoCorte(v){
+  S.tipoCorte=v;marcaTog('c-tipo',v);var b=v==='BODY',cat=catBody();
+  $('c-ref-w').style.display=b?'none':'';$('c-mod-w').style.display=b?'':'none';
+  if(b){
+    var mods=Object.keys(cat.modelos).sort();
+    $('c-mod').innerHTML='<option value="">Selecciona…</option>'+mods.map(function(m){return '<option value="'+m+'">'+m+' · '+esc(cat.modelos[m])+'</option>'}).join('');
+    coloresBody();opts('c-talla',['ÚNICA'],false);
+  }else{
+    opts('c-color',S.init.colores||['NEGRO','BEIGE','COCOA']);opts('c-talla',S.init.tallas||['XS','S','M','L','XL','2XL','3XL']);
+  }
+  actualizarCodigo();
+}
+function coloresBody(){
+  var cat=catBody(),m=val('c-mod');
+  var prefs=Object.keys(cat.colores).filter(function(p){return !m||cat.codigos.indexOf(p+'-'+m)>=0});
+  var antes=val('c-color');
+  $('c-color').innerHTML='<option value="">Selecciona…</option>'+prefs.map(function(p){return '<option value="'+esc(cat.colores[p])+'">'+esc(cat.colores[p])+' ('+p+')</option>'}).join('');
+  if(antes)val('c-color',antes);
+}
+function codigoBody(){var cat=catBody(),m=val('c-mod'),c=N(val('c-color'));
+  var p=Object.keys(cat.colores).filter(function(k){return N(cat.colores[k])===c})[0];return p&&m?p+'-'+m:''}
 function actualizarCodigo(){
+  if(S.tipoCorte==='BODY'){
+    var cb=codigoBody(),ok=cb&&catBody().codigos.indexOf(cb)>=0;val('c-cod',cb);
+    $('c-cod-h').innerHTML=!cb?'Escoge modelo y color':ok?'<span style="color:var(--ok)">✔ Body '+esc(cb)+' · no lleva marquilla ni etiqueta</span>':'<span class="warn">⚠ '+esc(cb)+' no está en la lista de bodys</span>';
+    return;
+  }
   var r=val('c-ref'),c=val('c-color'),t=val('c-talla');
   if(!r||!c||!t){val('c-cod','');$('c-cod-h').textContent='Escribe referencia, color y talla';return}
   var cod=(S.init.codigos||{})[claveProducto(r,c,t)]||'';
@@ -1140,8 +1172,8 @@ function actualizarCodigo(){
 function abrirCorte(){
   ['c-ref','c-color','c-talla'].forEach(function(id){$(id).oninput=actualizarCodigo;$(id).onchange=actualizarCodigo});
   opts('c-operario',personasDe('CORTE'),'Selecciona…');
-  opts('c-color',S.init.colores||['NEGRO','BEIGE','COCOA']);
-  opts('c-talla',S.init.tallas||['XS','S','M','L','XL','2XL','3XL']);
+  $('c-mod').onchange=function(){coloresBody();actualizarCodigo()};
+  setTipoCorte(S.tipoCorte||'FAJA');
   try{var mem=localStorage.getItem('op_CORTE');if(mem)val('c-operario',mem)}catch(e){}
   val('c-fecha',hoyStr());
   // Corte solo entrega a Estantería (Marly Zuluaga)
@@ -1154,16 +1186,16 @@ function abrirCorte(){
   if(S.pendLote){val('c-lote',S.pendLote);S.pendLote='';$('banner-lote').className='info'}
 }
 function guardarCorte(){
-  var d={operario:val('c-operario'),lote:val('c-lote'),trazo:val('c-trazo'),referencia:val('c-ref'),color:val('c-color'),talla:val('c-talla'),
+  var d={tipo:S.tipoCorte||'FAJA',operario:val('c-operario'),lote:val('c-lote'),trazo:val('c-trazo'),referencia:S.tipoCorte==='BODY'?val('c-mod'):val('c-ref'),color:val('c-color'),talla:val('c-talla'),
     cantidad:val('c-cant'),fecha:val('c-fecha'),cliente:val('c-cliente'),entregaPaso:val('c-epaso'),entregaA:val('c-ea')};
-  var ids={entregaA:'c-ea',operario:'c-operario',lote:'c-lote',trazo:'c-trazo',referencia:'c-ref',color:'c-color',talla:'c-talla',cantidad:'c-cant',fecha:'c-fecha',cliente:'c-cliente'};
+  var ids={entregaA:'c-ea',operario:'c-operario',lote:'c-lote',trazo:'c-trazo',referencia:S.tipoCorte==='BODY'?'c-mod':'c-ref',color:'c-color',talla:'c-talla',cantidad:'c-cant',fecha:'c-fecha',cliente:'c-cliente'};
   var falta=Object.keys(ids).filter(function(k){var bad=!d[k];$(ids[k]).classList.toggle('bad-f',bad);return bad});
   if(falta.length)return toast('Completa todos los campos obligatorios','err');
   if(!(Number(d.cantidad)>0))return toast('La cantidad debe ser mayor que 0','err');
   try{localStorage.setItem('op_CORTE',d.operario);localStorage.setItem('rec_CORTE',d.entregaA)}catch(e){}
   loading(true);
   api('registrarCorte',S.clave,d).then(function(r){loading(false);toast('Lote '+r.lote+' registrado ✔','ok');
-    mostrarEtiqueta({LOTE:r.lote,'CODIGO DE BARRAS':r.codigo||'',TRAZO:d.trazo.toUpperCase(),REFERENCIA:d.referencia.toUpperCase(),COLOR:d.color.toUpperCase(),TALLA:d.talla.toUpperCase(),CANTIDAD:d.cantidad,CLIENTE:d.cliente.toUpperCase(),'FECHA INGRESO A PLANTA':d.fecha});
+    mostrarEtiqueta({LOTE:r.lote,'CODIGO DE BARRAS':r.codigo||'',TRAZO:d.trazo.toUpperCase(),REFERENCIA:(d.tipo==='BODY'?'BODY ':'')+d.referencia.toUpperCase(),COLOR:d.color.toUpperCase(),TALLA:d.talla.toUpperCase(),CANTIDAD:d.cantidad,CLIENTE:d.cliente.toUpperCase(),'FECHA INGRESO A PLANTA':d.fecha});
     ['c-lote','c-trazo','c-ref','c-cant'].forEach(function(i){val(i,'')});actualizarCodigo();
   }).catch(err);
 }
@@ -1462,11 +1494,12 @@ function pruebaImpresion(tipo){if(tipo==='lote'){imprimirEnMarco(documentoLote({
 
 function imprimirMarquillasEst(){
   var r=S.loteS;if(!r||!r.existe)return toast('Primero escanea el lote','err');
-  var x=r.lote,u=r.ultimo;
+  var x=r.lote,u=r.ultimo;if(esBody(x))return toast('Los bodys no llevan marquilla','err');
   abrirImpresion('mq',{ref:x.REFERENCIA,talla:x.TALLA,lote:x.LOTE},Number(u?u['UNDS ENTREGADAS']:x.CANTIDAD)||Number(x.CANTIDAD)||1);
 }
 function imprimirEtiquetasEmp(){
   var r=S.lote;if(!r||!r.existe)return toast('Primero escanea el lote','err');
+  if(esBody(r.lote))return toast('Los bodys no llevan etiqueta','err');
   var x=r.lote,cod=x['CODIGO DE BARRAS']||(S.init.codigos||{})[claveProducto(x.REFERENCIA,x.COLOR,x.TALLA)]||'';
   var n=Number(val('e-ent'))||Number(val('e-rec'))||Number(x.CANTIDAD)||1;
   abrirImpresion('etq',{ref:x.REFERENCIA,color:x.COLOR,talla:x.TALLA,lote:x.LOTE,codigo:String(cod)},n);
@@ -1486,7 +1519,7 @@ function cargarLoteEst(){
   api('getLote',l).then(function(r){loading(false);
     $('s-info').className='info on';
     if(!r.existe){$('s-info').innerHTML='<span class="warn">El lote '+esc(l)+' no existe. Debe registrarse primero en CORTE.</span>';return}
-    S.loteS=r;var x=r.lote,u=r.ultimo;
+    S.loteS=r;var x=r.lote,u=r.ultimo;$('btn-mq').style.display=esBody(x)?'none':'';
     $('s-info').innerHTML='<div class="t">Lote '+esc(x.LOTE)+(x.TRAZO?' · Trazo '+esc(x.TRAZO):'')+'</div><div class="chips">'+
       ['REFERENCIA','COLOR','TALLA','CLIENTE'].map(function(k){return '<span class="chip">'+esc(x[k])+'</span>'}).join('')+
       '<span class="chip">'+esc(u?u['UNDS ENTREGADAS']:x.CANTIDAD)+' unds</span>'+
@@ -1623,7 +1656,7 @@ function cargarLote(){
   loading(true);
   api('getLote',l).then(function(r){loading(false);
     if(!r.existe){$('e-info').className='info on';$('e-info').innerHTML='<span class="warn">El lote '+esc(l)+' no existe. Debe registrarse primero en CORTE.</span>';return}
-    S.lote=r;var x=r.lote,u=r.ultimo;
+    S.lote=r;var x=r.lote,u=r.ultimo;$('btn-etq').style.display=S.est==='EMPAQUE'&&!esBody(x)?'block':'none';
     $('e-info').className='info on';
     $('e-info').innerHTML='<div class="t">Lote '+esc(x.LOTE)+(x.TRAZO?' · Trazo '+esc(x.TRAZO):'')+'</div><div class="chips">'+
       ['REFERENCIA','COLOR','TALLA','CLIENTE'].map(function(k){return '<span class="chip">'+esc(x[k])+'</span>'}).join('')+
