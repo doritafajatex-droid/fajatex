@@ -443,6 +443,13 @@ tbody tr:hover td{background:#ede9fe;cursor:pointer}
 
 <div class="modal" id="m-hist"><div class="mbox wide"><div id="mh-body"></div>
   <div style="display:flex;gap:10px;margin-top:14px"><button class="btn sec" style="flex:1" onclick="cerrar('m-hist')">Cerrar</button><button class="btn" style="flex:1" id="mh-etq">🏷️ Reimprimir etiqueta</button></div>
+  <button class="btn sec big" id="mh-editar">✏️ Editar datos del lote</button>
+  <div id="mh-edit" style="display:none;margin-top:12px;background:#f7f5ff;border:2px solid var(--pm);border-radius:14px;padding:14px">
+    <h3 style="margin-top:0">✏️ Corregir datos del lote</h3>
+    <div class="hint" style="margin-bottom:10px">Cambia solo lo que esté mal. El cambio queda registrado en el recorrido del lote.</div>
+    <div class="row" id="mh-campos"></div>
+    <div style="display:flex;gap:10px;margin-top:12px"><button class="btn sec" style="flex:1" onclick="$('mh-edit').style.display='none'">Cancelar</button><button class="btn" style="flex:1" id="mh-guardar">💾 Guardar cambios</button></div>
+  </div>
   <button class="btn sec big" id="mh-borrar" style="color:var(--bad);border-color:#fca5a5">🗑️ Borrar este lote</button>
   <div id="mh-conf" style="display:none;margin-top:10px;background:#fee2e2;border-radius:12px;padding:12px;color:#991b1b;font-weight:600">
     ¿Seguro? Se borra el lote y todo su recorrido. No se puede deshacer.
@@ -1795,11 +1802,53 @@ function verLote(lote){
     '<div>'+esc(m['FECHA HORA'])+' · Recibió '+esc(m['UNDS RECIBIDAS'])+' de '+esc(m['VIENE DE PASO'])+(m['RECIBE DE']&&m['RECIBE DE']!=='—'?' ('+esc(m['RECIBE DE'])+')':'')+' · Entregó '+esc(m['UNDS ENTREGADAS'])+' a '+esc(m['ENTREGA A PASO'])+(m['ENTREGA A']?' ('+esc(m['ENTREGA A'])+')':'')+
     (m.INCONSISTENCIA==='SI'?' · <b style="color:var(--bad)">Inconsistencia</b>'+(m.OBSERVACION?': '+esc(m.OBSERVACION):''):'')+'</div></div>'}).join(''):'<div class="hint">Sin movimientos registrados en la app (lote migrado).</div>')+'</div>';
   $('mh-etq').onclick=function(){cerrar('m-hist');mostrarEtiqueta(l)};
-  $('mh-conf').style.display='none';
+  $('mh-conf').style.display='none';$('mh-edit').style.display='none';
+  $('mh-editar').onclick=function(){formEditarLote(l)};
   $('mh-borrar').onclick=function(){$('mh-conf').style.display='block'};
   $('mh-si').onclick=function(){loading(true);
     api('borrarLote',S.clave,l.LOTE).then(function(r){loading(false);cerrar('m-hist');toast('Lote '+r.lote+' borrado','ok');cargarJefe(false)}).catch(err)};
   abrir('m-hist');
+}
+/* ---- EDITAR LOTE (solo la jefe) ---- */
+var CAMPOS_EDIT=[['LOTE','Número de lote'],['TRAZO','Trazo'],['REFERENCIA','Referencia'],['COLOR','Color'],['TALLA','Talla'],['CANTIDAD','Cantidad'],
+  ['CODIGO DE BARRAS','Código de barras'],['CLIENTE','Cliente'],['FECHA INGRESO A PLANTA','Fecha ingresada'],['OPERARIO CORTE','Encargado de corte'],['OBSERVACION','Observación']];
+function fechaInput(v){v=String(v||'');var m=v.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[0];m=v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?m[3]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2):''}
+function formEditarLote(l){
+  var cat=catBody(),colores=(S.init.colores||[]).concat(Object.keys(cat.colores).map(function(k){return cat.colores[k]}));
+  $('mh-campos').innerHTML=CAMPOS_EDIT.map(function(c){var k=c[0],v=l[k]===undefined?'':l[k],id='me-'+k.replace(/\W/g,'');
+    var inp=k==='FECHA INGRESO A PLANTA'?'<input type="date" id="'+id+'" value="'+esc(fechaInput(v))+'">':
+      k==='CANTIDAD'?'<input type="number" min="1" id="'+id+'" value="'+esc(v)+'">':
+      k==='COLOR'?'<input id="'+id+'" list="dl-colores-ed" value="'+esc(v)+'">':
+      k==='TALLA'?'<input id="'+id+'" list="dl-tallas-ed" value="'+esc(v)+'">':
+      k==='OPERARIO CORTE'?'<input id="'+id+'" list="dl-corte-ed" value="'+esc(v)+'">':
+      '<input id="'+id+'" value="'+esc(v)+'">';
+    return '<div'+(k==='OBSERVACION'?' style="grid-column:1/-1"':'')+'><label>'+c[1]+'</label>'+inp+(k==='CODIGO DE BARRAS'?'<button class="btn sec" style="margin-top:6px;padding:6px 10px;font-size:13px" onclick="recalcCodigoEd()">🔄 Recalcular con referencia, color y talla</button>':'')+'</div>'}).join('')+
+    '<datalist id="dl-colores-ed">'+colores.map(function(c){return '<option value="'+esc(c)+'">'}).join('')+'</datalist>'+
+    '<datalist id="dl-tallas-ed">'+(S.init.tallas||[]).map(function(c){return '<option value="'+esc(c)+'">'}).join('')+'</datalist>'+
+    '<datalist id="dl-corte-ed">'+personasDe('CORTE').map(function(c){return '<option value="'+esc(c)+'">'}).join('')+'</datalist>';
+  $('mh-conf').style.display='none';$('mh-edit').style.display='block';
+  $('mh-guardar').onclick=function(){guardarEdicionLote(l)};
+  $('mh-edit').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function idEd(k){return 'me-'+k.replace(/\W/g,'')}
+function recalcCodigoEd(){
+  var r=val(idEd('REFERENCIA')),c=val(idEd('COLOR')),t=val(idEd('TALLA')),cat=catBody(),cod='';
+  var mb=N(r).match(/^BODY\s*(\d{3})$/);
+  if(mb){var p=Object.keys(cat.colores).filter(function(k){return N(cat.colores[k])===N(c)})[0];cod=p?p+'-'+mb[1]:''}
+  else cod=(S.init.codigos||{})[claveProducto(r,c,t)]||'';
+  if(!cod)return toast('No encontré código para '+r+' '+c+' '+t,'err');
+  val(idEd('CODIGO DE BARRAS'),cod);toast('Código: '+cod,'ok');
+}
+function guardarEdicionLote(l){
+  var cambios={},n=0;
+  CAMPOS_EDIT.forEach(function(c){var k=c[0],v=val(idEd(k)).trim(),antes=k==='FECHA INGRESO A PLANTA'?fechaInput(l[k]):String(l[k]===undefined?'':l[k]).trim();
+    if(v!==antes){cambios[k]=v;n++}});
+  if(!n)return toast('No cambiaste nada','err');
+  if('LOTE' in cambios&&!cambios.LOTE)return toast('El número de lote no puede quedar vacío','err');
+  if('CANTIDAD' in cambios&&!(Number(cambios.CANTIDAD)>0))return toast('La cantidad debe ser mayor que 0','err');
+  loading(true);
+  api('editarLote',S.clave,l.LOTE,cambios).then(function(r){loading(false);cerrar('m-hist');
+    toast('Lote '+r.lote+' actualizado ('+r.cambios+' cambio'+(r.cambios===1?'':'s')+')','ok');cargarJefe(false)}).catch(err);
 }
 function exportar(){
   var rows=S._rows||[];if(!rows.length)return toast('No hay datos','err');
