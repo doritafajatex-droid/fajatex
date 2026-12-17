@@ -430,8 +430,8 @@ tbody tr:hover td{background:#ede9fe;cursor:pointer}
 
 <div class="modal" id="m-etq"><div class="mbox">
   <h3>✅ Lote registrado</h3>
-  <p class="hint">Imprime esta etiqueta y pégala en el paquete para que las demás áreas lo escaneen.</p>
-  <div id="etq-print"><div class="etq"><div class="q" id="etq-qr"></div><div class="d" id="etq-d"></div></div></div>
+  <p class="hint">Imprime esta etiqueta y pégala en el paquete: las demás áreas la leen con la pistola lectora.</p>
+  <div id="etq-print"><div class="etq" style="flex-direction:column;align-items:center;text-align:center"><div class="q" id="etq-qr" style="width:auto;height:auto"></div><div class="d" id="etq-d"></div></div></div>
   <div style="display:flex;gap:10px"><button class="btn sec" style="flex:1" onclick="cerrar('m-etq')">Cerrar</button><button class="btn" style="flex:1" onclick="imprimirEtq()">🖨️ Imprimir</button></div>
   <div style="display:flex;gap:8px;align-items:flex-end;margin-top:10px"><label style="width:90px">Copias<input id="pt-n" type="number" min="1" max="50" value="1"></label>
     <button class="btn big" style="flex:1" onclick="enviarLoteCola()">📤 Enviar a la impresora de corte</button></div>
@@ -1221,8 +1221,9 @@ function urlBase(){return URL_PAGINA||(EN_APPS_SCRIPT?APPS_URL:(location.origin+
 function urlLote(l){return urlBase()+'?lote='+encodeURIComponent(l)}
 function codigoDe(t){t=String(t||'').trim();var m=/[?&]lote=([^&#]+)/.exec(t);return m?decodeURIComponent(m[1]).trim():t}
 function mostrarEtiqueta(l){
-  $('etq-qr').innerHTML='';
-  new QRCode($('etq-qr'),{text:urlLote(l.LOTE),width:120,height:120,correctLevel:QRCode.CorrectLevel.L});
+  // Código de barras del LOTE (los lectores de la planta no leen QR)
+  $('etq-qr').innerHTML='<svg id="etq-bc"></svg>';
+  try{JsBarcode('#etq-bc',String(l.LOTE),{format:'CODE128',width:2,height:70,fontSize:18,margin:4})}catch(e){$('etq-qr').textContent=l.LOTE}
   $('etq-d').innerHTML='<b>LOTE '+esc(l.LOTE)+'</b>'+(l.TRAZO?'Trazo '+esc(l.TRAZO)+'<br>':'')+esc(l.REFERENCIA)+' · '+esc(l.COLOR)+' · T. '+esc(l.TALLA)+'<br>'+esc(l.CANTIDAD)+' unds · '+esc(l.CLIENTE)+'<br>Ingreso: '+esc(l['FECHA INGRESO A PLANTA'])+(l['CODIGO DE BARRAS']?'<br>Cód. '+esc(l['CODIGO DE BARRAS']):'');
   ETQ_L=l;var c=cfgPT();$('pt-an').value=c.an;$('pt-al').value=c.al;
   abrir('m-etq');
@@ -1235,17 +1236,23 @@ function lienzoEtiquetaPT(l){
   var c=cfgPT(),MM=8,W=Math.round(c.an*MM),H=Math.round(c.al*MM);   // 8 puntos por mm = 203 dpi (térmica)
   var cv=document.createElement('canvas');cv.width=W;cv.height=H;var g=cv.getContext('2d');
   g.fillStyle='#fff';g.fillRect(0,0,W,H);g.fillStyle='#000';g.textBaseline='top';
-  var m=Math.round(1.5*MM),q=Math.min(H-2*m,Math.round(W*0.42));
-  // QR del lote (enlace) a la izquierda
-  var tmp=document.createElement('div');new QRCode(tmp,{text:urlLote(l.LOTE),width:q,height:q,correctLevel:QRCode.CorrectLevel.M});
-  var qc=tmp.querySelector('canvas');if(qc)g.drawImage(qc,m,Math.round((H-q)/2),q,q);
-  // Textos a la derecha, ajustados al ancho disponible
-  var x=m+q+Math.round(1.5*MM),aw=W-x-m;
-  function linea(t,px,bold,y){t=String(t||'');var f=px;g.font=(bold?'bold ':'')+f+'px Arial';while(f>10&&g.measureText(t).width>aw){f--;g.font=(bold?'bold ':'')+f+'px Arial'}g.fillText(t,x,y);return y+Math.round(f*1.18)}
-  var filas=[['LOTE '+l.LOTE,1,1.9],[l.TRAZO?'Trazo '+l.TRAZO:'',1,1],[l.REFERENCIA,1,1.1],[[l.COLOR,'T. '+l.TALLA].filter(Boolean).join(' · '),0,1],[(l.CANTIDAD||'')+' unds',1,1],[l.CLIENTE,0,0.9]].filter(function(r){return String(r[0]).trim()});
-  var base=Math.max(14,Math.min(Math.round((H-2*m)/(filas.length+1.2)),Math.round(3.6*MM)));
-  var tot=filas.reduce(function(a,r){return a+Math.round(base*r[2]*1.18)},0),y=Math.max(m,Math.round((H-tot)/2));
-  filas.forEach(function(r){y=linea(r[0],Math.round(base*r[2]),r[1],y)});
+  var m=Math.round(1.5*MM),aw=W-2*m;
+  // 1) CÓDIGO DE BARRAS del lote arriba (CODE128), con barras de ancho entero en puntos para que la térmica lo imprima nítido
+  var bc=document.createElement('canvas'),hB=Math.round(H*0.38),y=m;
+  try{
+    JsBarcode(bc,String(l.LOTE),{format:'CODE128',width:1,height:10,displayValue:false,margin:0});
+    var mod=Math.max(1,Math.floor(W/(bc.width+20)));   // deja 10 módulos de margen blanco a cada lado (los lectores láser lo necesitan)
+    JsBarcode(bc,String(l.LOTE),{format:'CODE128',width:mod,height:hB,displayValue:false,margin:0});
+    g.imageSmoothingEnabled=false;g.drawImage(bc,Math.round((W-bc.width)/2),y);y+=hB+Math.round(0.8*MM);
+  }catch(e){}
+  // 2) Textos centrados debajo, ajustados al ancho
+  function linea(t,px,bold){t=String(t||'');var f=px;g.font=(bold?'bold ':'')+f+'px Arial';while(f>10&&g.measureText(t).width>aw){f--;g.font=(bold?'bold ':'')+f+'px Arial'}
+    g.fillText(t,Math.round((W-g.measureText(t).width)/2),y);y+=Math.round(f*1.12)}
+  var filas=[['LOTE '+l.LOTE,1,1.45],[[l.TRAZO?'Trazo '+l.TRAZO:'',l.REFERENCIA].filter(Boolean).join(' · '),1,1],
+    [[l.COLOR,l.TALLA?'T. '+l.TALLA:''].filter(Boolean).join(' · '),0,0.95],[[(l.CANTIDAD||'')+' unds',l.CLIENTE].filter(function(x){return String(x).trim()&&x!==' unds'}).join(' · '),0,0.9]]
+    .filter(function(r){return String(r[0]).trim()});
+  var resto=H-y-Math.round(0.6*MM),base=Math.max(12,Math.min(Math.floor(resto/filas.reduce(function(a,r){return a+r[2]*1.12},0)),Math.round(3.4*MM)));
+  filas.forEach(function(r){linea(r[0],Math.round(base*r[2]),r[1])});
   return cv;
 }
 function etiquetaImagen(){
